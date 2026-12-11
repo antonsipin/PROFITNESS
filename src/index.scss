@@ -1,0 +1,482 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap');
+
+$red: #e31b23;
+$black: #0a0a0b;
+$muted: #747477;
+$border: #e8e8e8;
+
+@layer base {
+  * { box-sizing: border-box; }
+  html { -webkit-font-smoothing: antialiased; background: #eeeeef; }
+  body { margin: 0; font-family: 'Manrope', sans-serif; color: $black; background: #eeeeef; }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+}
+
+.api-status { display: flex; align-items: center; gap: 7px; margin: 0 0 12px; color: #777; font-size: 11px; i { width: 7px; height: 7px; border-radius: 50%; background: #e29b1f; } &.connected { color: #28845a; i { background: #28a36a; } } }
+.api-error, .api-success { margin: 10px 0; font-size: 12px; line-height: 1.5; }
+.api-error { color: #c62828; }
+.api-success { color: #28845a; }
+.auth-inline { display: inline-flex; margin: 0 0 10px; padding: 0; border: 0; background: transparent; color: $red; font-size: 12px; font-weight: 700; }
+.auth-toggle { padding: 0; border: 0; background: transparent; color: $red; font: inherit; font-weight: 700; }
+.primary-button { width: 100%; min-height: 54px; padding: 0 18px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; background: $red; color: white; font: 700 13px 'Manrope'; letter-spacing: .5px; box-shadow: 0 8px 18px rgba(227,27,35,.22); svg { width: 18px; } &:active { transform: scale(.985); } }
+.wger-player { width: 100%; background: #080809; }
+.wger-video { display: block; width: 100%; max-height: 56vh; aspect-ratio: 16 / 9; border: 0; object-fit: contain; background: #080809; }
+.wger-attribution { padding: 11px 14px; display: flex; flex-direction: column; gap: 5px; background: #111; color: white; font-size: 10px; strong { font: 600 14px 'Oswald'; text-transform: uppercase; } span, small { color: #aaa; font-size: 9px; } a { color: #ff666b; text-decoration: underline; font-size: 9px; } }
+.wger-video-list { display: grid; gap: 5px; max-height: 190px; overflow-y: auto; button { min-height: 34px; padding: 6px 8px; border: 1px solid #e4e4e4; background: white; display: grid; grid-template-columns: 18px 1fr auto; align-items: center; gap: 7px; text-align: left; font-size: 9px; &.selected { border-color: $red; color: $red; } small { color: #888; font-size: 8px; } } }
+.wger-more { margin-top: 8px; padding: 5px 0; border: 0; background: transparent; color: $red; font-size: 10px; font-weight: 700; }
+
+.app-shell { width: 100%; max-width: 520px; min-height: 100vh; margin: 0 auto; padding-bottom: 80px; background: white; position: relative; overflow: hidden; box-shadow: 0 0 45px rgba(0,0,0,.09); }
+.brand { display: flex; align-items: center; gap: 7px; font-family: 'Oswald'; font-weight: 700; font-size: 19px; letter-spacing: 2px; color: $red; svg { stroke-width: 2.7; } &.light { color: white; } }
+.app-header { height: 91px; padding: 10px 16px 0; display: grid; grid-template-columns: 42px 1fr 42px; align-items: start; background: white; color: $black; position: relative; z-index: 5; .brand { justify-self: center; margin-top: 11px; } > .icon-button { margin-top: 1px; color: #777; &:active { color: $red; background: rgba(227,27,35,.08); } } h1 { position: absolute; left: 20px; bottom: 8px; margin: 0; color: $red; font: 700 18px 'Oswald'; letter-spacing: .6px; } }
+.hero-strip { min-height: 168px; padding: 26px 22px; background-size: cover; background-position: center; display: flex; align-items: flex-end; color: white; span { color: $red; font: 700 11px 'Manrope'; letter-spacing: 1.5px; } h2 { margin: 7px 0 0; max-width: 300px; font: 700 28px/1.08 'Oswald'; letter-spacing: .4px; } }
+.page-content { padding: 20px 18px 32px; .intro { margin: 0 0 18px; color: $muted; font-size: 13px; line-height: 1.6; } }
+.bottom-tabs { height: 72px; width: min(100%, 520px); position: fixed; z-index: 20; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid #eee; backdrop-filter: blur(16px); button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: #999; font-size: 9px; font-weight: 600; &:active { color: $red; } svg { width: 20px; height: 20px; stroke-width: 1.8; } &.active { color: $red; svg { stroke-width: 2.5; } } } }
+
+.home-screen { min-height: calc(100vh - 72px); background: #fff; }
+.home-hero { height: 55vh; min-height: 420px; max-height: 590px; padding: 14px 18px 25px; color: white; background-size: cover; background-position: 64% center; display: flex; flex-direction: column; .home-nav { display: flex; align-items: center; justify-content: space-between; .icon-button { color: white; } .brand { position: absolute; left: 50%; transform: translateX(-50%); } } .home-copy { margin-top: auto; span { color: $red; font-size: 10px; font-weight: 800; letter-spacing: 2px; } h1 { margin: 8px 0; font: 700 clamp(38px, 11vw, 58px)/.93 'Oswald'; letter-spacing: -.5px; } p { margin: 0; color: #ccc; font-size: 12px; line-height: 1.5; } } }
+.avatar { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; background: $red; color: white; font-weight: 800; font-size: 13px; &.small { width: 35px; height: 35px; font-size: 10px; border: 1px solid rgba(255,255,255,.5); } &.large { width: 66px; height: 66px; font-size: 18px; } &.offline { background: #6b6b70; } &.has-image { overflow: hidden; background: #222; img { width: 100%; height: 100%; display: block; object-fit: cover; } } }
+.app-header > .icon-button.api-indicator.connected { color: $red; }
+.home-actions { padding: 19px 18px 25px; .section-kicker { margin: 0 0 12px; color: $muted; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; } }
+.action-card { width: 100%; min-height: 66px; margin-bottom: 8px; padding: 12px 15px; border: 0; display: grid; grid-template-columns: 30px 1fr 24px; align-items: center; text-align: left; background: $black; color: white; transition: .2s; .number { color: #5d5d60; font: 600 13px 'Oswald'; } div { display: flex; flex-direction: column; gap: 3px; } strong { font: 600 16px 'Oswald'; text-transform: uppercase; letter-spacing: .3px; } small { color: #8c8c90; font-size: 10px; } svg { width: 18px; color: #777; } &.featured, &:hover { background: $red; transform: scale(1.015); .number, small, svg { color: white; opacity: .8; } } }
+
+.level-list { display: grid; gap: 9px; margin-bottom: 16px; button { min-height: 82px; padding: 10px 13px; border: 0; background: $black; color: white; display: grid; grid-template-columns: 24px 42px 1fr 25px; align-items: center; text-align: left; transition: .18s; .level-index { align-self: start; color: #666; font: 600 11px 'Oswald'; } .level-icon { width: 38px; height: 38px; display: grid; place-items: center; color: #999; svg { width: 25px; } } > span:nth-child(3) { display: flex; flex-direction: column; gap: 4px; } strong { font: 600 17px 'Oswald'; text-transform: uppercase; } small { color: #8b8b8e; font-size: 10px; } i { width: 22px; height: 22px; border: 1px solid #555; border-radius: 50%; display: grid; place-items: center; svg { width: 14px; } } &.selected { margin: 3px -3px; padding-left: 16px; background: $red; transform: scale(1.01); box-shadow: 0 8px 20px rgba(227,27,35,.25); .level-index, .level-icon, small { color: white; opacity: .85; } i { border-color: white; background: white; color: $red; } } } }
+.selection-note { padding: 12px; margin-bottom: 14px; display: flex; gap: 10px; align-items: center; background: #f7f7f7; font-size: 10px; color: $muted; svg { color: $red; width: 17px; } span { display: flex; flex-direction: column; } strong { color: $black; font-size: 12px; margin-top: 2px; } }
+.filter-row { display: flex; gap: 6px; margin: 0 -18px 16px; padding: 0 18px; overflow-x: auto; scrollbar-width: none; button { border: 1px solid $border; border-radius: 20px; background: white; padding: 8px 15px; flex: none; font-size: 10px; font-weight: 700; &.active { background: $red; border-color: $red; color: white; } } }
+.workout-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; button { min-height: 145px; border: 0; background: $black; color: white; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; padding: 13px; position: relative; text-align: left; transition: .18s; .card-no { position: absolute; left: 12px; top: 10px; color: #555; font: 600 11px 'Oswald'; } > svg:first-of-type { width: 31px; height: 31px; margin-bottom: 12px; color: #777; } > svg:last-child { position: absolute; right: 10px; bottom: 12px; width: 17px; } strong { font: 600 17px 'Oswald'; text-transform: uppercase; } small { color: #777; font-size: 8px; margin-top: 4px; } &.selected, &:hover { background: $red; transform: scale(1.025); box-shadow: 0 8px 18px rgba(227,27,35,.22); .card-no, small, svg { color: white; opacity: .8; } } } }
+.exercise-list { display: grid; gap: 10px; > button { padding: 0; min-height: 88px; border: 1px solid #eee; background: white; display: grid; grid-template-columns: 100px 1fr 25px; align-items: center; text-align: left; .exercise-thumb { height: 100%; min-height: 88px; background-size: cover; background-position: center; position: relative; display: grid; place-items: center; &:after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.35); } span { position: absolute; z-index: 1; top: 6px; left: 7px; color: white; font: 600 10px 'Oswald'; } svg { z-index: 1; width: 20px; color: white; fill: white; } } > div:nth-child(2) { padding: 10px 12px; display: flex; flex-direction: column; gap: 7px; } strong { font: 600 15px 'Oswald'; text-transform: uppercase; } div > span { color: $muted; font-size: 9px; display: flex; align-items: center; gap: 4px; svg { width: 12px; } } > svg { width: 17px; color: #aaa; } } }
+
+.workout-screen { min-height: 100vh; background: $black; color: white; .workout-back { position: absolute; z-index: 3; top: 18px; left: 14px; border: 0; background: rgba(0,0,0,.35); color: white; border-radius: 20px; padding: 8px 13px; display: flex; align-items: center; gap: 6px; font-size: 11px; svg { width: 17px; } } }
+.workout-video { height: 45vh; min-height: 330px; padding: 25px 20px; background-size: cover; background-position: 70% center; display: flex; flex-direction: column; position: relative; > span { margin-top: 47px; font-size: 9px; letter-spacing: 1.5px; color: #ccc; } > div:last-child { margin-top: auto; small { color: $red; font-size: 9px; font-weight: 800; letter-spacing: 1.5px; } h1 { margin: 4px 0 0; font: 700 30px/1 'Oswald'; text-transform: uppercase; } } .play-big { width: 65px; height: 65px; padding: 0; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; display: grid; place-items: center; position: absolute; inset: 0; margin: auto; color: white; background: rgba(0,0,0,.12); backdrop-filter: blur(3px); &:disabled { opacity: .48; cursor: default; } svg { fill: white; margin-left: 3px; } } }
+.timer-area { min-height: 55vh; padding: 22px 35px 35px; display: flex; flex-direction: column; align-items: center; .round-timer { width: 145px; height: 145px; position: relative; svg { width: 100%; transform: rotate(-90deg); circle { fill: none; stroke: #272729; stroke-width: 4; } .progress { stroke: $red; stroke-linecap: round; stroke-dasharray: 339.3; transition: 1s linear; } } > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; strong { font: 700 52px/1 'Oswald'; } span { color: $muted; font-size: 9px; letter-spacing: 1px; } } } > p { color: #aaa; font-size: 11px; } .workout-stats { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 22px; border-top: 1px solid #242426; padding-top: 16px; div { display: flex; flex-direction: column; align-items: center; border-right: 1px solid #242426; &:last-child { border: 0; } } strong { font: 600 18px 'Oswald'; } span { color: #666; font-size: 7px; margin-top: 3px; } } }
+
+.profile-card { padding: 15px; background: $black; color: white; display: flex; align-items: center; gap: 12px; h2 { margin: 0; font: 600 19px 'Oswald'; text-transform: uppercase; } p { margin: 4px 0 0; color: #888; font-size: 9px; } > .profile-edit-button { margin-left: auto; width: 34px; height: 34px; border: 0; background: #222; color: #aaa; display: grid; place-items: center; svg { width: 15px; } } }
+.profile-avatar-button { position: relative; flex: none; padding: 0; border: 0; border-radius: 50%; background: transparent; color: white; cursor: pointer; &:disabled { opacity: .7; } }
+.profile-avatar-badge { position: absolute; right: -3px; bottom: -3px; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; border: 2px solid $black; background: $red; color: white; svg { width: 12px; height: 12px; } }
+.profile-avatar-input { display: none; }
+.profile-edit { margin: 10px 0 18px; padding: 14px; border: 1px solid $border; background: #fff; }
+.profile-edit-head { margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; strong { font: 600 13px 'Oswald'; letter-spacing: .4px; } button { width: 28px; height: 28px; padding: 0; border: 0; background: #f4f4f4; color: #777; display: grid; place-items: center; svg { width: 15px; } } }
+.profile-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; .input-label { margin-bottom: 12px; } }
+.profile-edit-actions { display: flex; gap: 8px; button { flex: 1; min-height: 44px; border: 1px solid $border; background: #fff; color: $black; font: 700 11px 'Manrope'; letter-spacing: .5px; &:disabled { opacity: .6; } &[type='submit'] { border-color: $red; background: $red; color: white; } } }
+.profile-stats { display: grid; grid-template-columns: repeat(3, 1fr); margin: 10px 0 22px; border: 1px solid $border; div { min-height: 66px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 1px solid $border; &:last-child { border: 0; } } strong { font: 600 20px 'Oswald'; } span { color: $muted; font-size: 8px; margin-top: 3px; } }
+.content-title { margin: 20px 0 10px; display: flex; justify-content: space-between; font: 600 14px 'Oswald'; letter-spacing: .4px; button { border: 0; background: none; color: $red; font-size: 9px; } }
+.mini-chart { border: 1px solid $border; padding: 13px; .chart-head { display: flex; justify-content: space-between; font-size: 10px; strong { color: $red; } } svg { width: 100%; height: 85px; overflow: visible; path { fill: none; stroke: $red; stroke-width: 2.5; } } .chart-labels { display: flex; justify-content: space-between; color: #aaa; font-size: 8px; } &.large { svg { height: 120px; } } }
+.history-row { display: flex; align-items: center; gap: 11px; min-height: 59px; border-bottom: 1px solid $border; > div { width: 35px; height: 35px; display: grid; place-items: center; background: $black; color: white; svg { width: 17px; } } > span { display: flex; flex-direction: column; gap: 2px; } strong { font-size: 11px; } small { color: $muted; font-size: 8px; } b { margin-left: auto; font-size: 9px; color: $red; } }
+.input-label { display: flex; flex-direction: column; gap: 7px; margin-bottom: 15px; color: $muted; font-size: 9px; font-weight: 800; letter-spacing: 1px; input { border: 1px solid $border; padding: 13px; font-size: 13px; outline: 0; &:focus { border-color: $red; } } }
+.editor-toolbar { height: 42px; border: 1px solid $border; border-bottom: 0; display: flex; align-items: center; padding: 5px; button { height: 30px; min-width: 34px; border: 0; background: #f5f5f5; margin-right: 4px; font-size: 11px; } }
+.rich-editor { min-height: 185px; border: 1px solid $border; padding: 14px; margin-bottom: 18px; outline: 0; font-size: 12px; line-height: 1.7; white-space: pre-wrap; &:focus { border-color: $red; } }
+.premium .benefits { margin-bottom: 17px; p { display: flex; align-items: center; gap: 9px; margin: 8px 0; font-size: 11px; svg { width: 17px; color: $red; } } }
+.plan { width: 100%; min-height: 70px; margin-bottom: 8px; padding: 10px 13px; border: 1px solid $border; background: white; display: grid; grid-template-columns: 25px 1fr auto; align-items: center; text-align: left; position: relative; > i { width: 20px; height: 20px; border: 1px solid #bbb; border-radius: 50%; display: grid; place-items: center; svg { width: 13px; } } > span { padding-left: 8px; display: flex; flex-direction: column; } strong { font: 600 15px 'Oswald'; } small { color: $muted; font-size: 8px; } > b { font: 600 17px 'Oswald'; } em { position: absolute; right: 0; top: 0; padding: 3px 7px; background: $red; color: white; font-size: 7px; font-style: normal; } &.selected { border: 2px solid $red; background: #fff7f7; > i { background: $red; border-color: $red; color: white; } } }
+.terms { display: block; text-align: center; color: $muted; margin-top: 12px; font-size: 8px; }
+.metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; > div { min-height: 120px; padding: 13px; background: $black; color: white; display: flex; flex-direction: column; align-items: flex-start; svg { width: 23px; color: $red; margin-bottom: 12px; } strong { font: 600 21px 'Oswald'; } span { font-size: 10px; } small { margin-top: 4px; color: #777; font-size: 8px; } } }
+.feed {
+  display: grid;
+  gap: 12px;
+  .feed-live { display: flex; align-items: center; gap: 6px; color: #888; font-size: 9px; i { width: 7px; height: 7px; border-radius: 50%; background: #d7a33b; } &.connected { color: #38835c; i { background: #2eae70; box-shadow: 0 0 0 3px rgba(46,174,112,.12); } } }
+  .feed-composer, .feed-post { padding: 13px; border: 1px solid $border; border-radius: 12px; background: white; }
+  .feed-composer {
+    label { display: block; margin-bottom: 8px; font-size: 11px; font-weight: 800; }
+    textarea { width: 100%; min-height: 76px; resize: vertical; padding: 10px; border: 1px solid $border; outline: 0; font-size: 11px; line-height: 1.5; &:focus { border-color: $red; } }
+    .feed-file-input { display: none; }
+  }
+  .feed-composer-tools { display: flex; align-items: center; gap: 6px; margin-top: 9px; flex-wrap: wrap; button { min-height: 34px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid $border; border-radius: 7px; background: white; color: #555; font-size: 9px; font-weight: 700; svg { width: 15px; height: 15px; } &:active { color: $red; border-color: $red; } }
+    .feed-send { margin-left: auto; padding: 0 11px; border-color: $red; background: $red; color: white; &:disabled { opacity: .6; } }
+  }
+  .feed-selected-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; padding: 7px 9px; border-radius: 7px; background: #f6f6f6; color: #555; font-size: 9px; span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } button { flex: none; width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: transparent; color: #888; svg { width: 15px; } } }
+  .feed-hint { margin: 9px 0 0; color: #555; font-size: 10px; line-height: 1.5; button { display: block; margin-top: 5px; padding: 0; border: 0; background: transparent; color: $red; font-size: 10px; font-weight: 800; } }
+  .feed-empty { min-height: 150px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: #888; text-align: center; svg { width: 27px; color: $red; } strong { color: $black; font: 600 15px 'Oswald'; } span { font-size: 10px; } }
+  .feed-posts { display: grid; gap: 12px; }
+  .feed-post {
+    .post-author { display: flex; gap: 9px; align-items: center; margin-bottom: 10px; > div:last-child { display: flex; flex-direction: column; gap: 3px; } strong { font-size: 11px; } span { color: $muted; font-size: 8px; } }
+    .feed-post-text { margin: 0 0 10px; color: #343438; font-size: 11px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .feed-media-preview { width: 100%; max-height: 390px; margin: 0 0 10px; padding: 0; position: relative; display: grid; place-items: center; overflow: hidden; border: 0; border-radius: 8px; background: #09090a; img, video { display: block; width: 100%; max-height: 390px; object-fit: contain; } &.video video { height: 235px; } > span { position: absolute; width: 52px; height: 52px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; background: rgba(0,0,0,.4); color: white; svg { width: 21px; fill: white; } } }
+    .feed-reactions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 9px; border-top: 1px solid #f0f0f0; button { min-width: 46px; height: 30px; padding: 0 7px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border: 1px solid #eee; border-radius: 16px; background: white; font-size: 13px; &.active { border-color: rgba(227,27,35,.4); background: #fff3f3; } &:disabled { opacity: .6; } small { color: #777; font-size: 8px; } } }
+  }
+}
+.feed-viewer { position: fixed; z-index: 100; inset: 0; width: 100vw; height: 100dvh; display: grid; place-items: center; padding: 40px 10px; background: rgba(0,0,0,.97); img, video { max-width: 100%; max-height: 100%; object-fit: contain; } video { width: 100%; } .feed-viewer-close { position: absolute; z-index: 1; top: max(14px, env(safe-area-inset-top)); right: 14px; width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.4); border-radius: 50%; background: rgba(25,25,25,.75); color: white; svg { width: 22px; } } }
+
+.drawer-backdrop { position: fixed; z-index: 30; inset: 0; background: rgba(0,0,0,.62); opacity: 0; pointer-events: none; transition: .25s; &.open { opacity: 1; pointer-events: auto; } }
+.side-panel { position: fixed; z-index: 31; left: max(0px, calc(50% - 260px)); top: 0; bottom: 0; width: min(86vw, 410px); padding: 18px; background: $black; color: white; transform: translateX(-105%); transition: .28s ease; display: flex; flex-direction: column; &.open { transform: translateX(0); } .drawer-top { display: flex; justify-content: space-between; align-items: center; .icon-button { color: white; } } .drawer-profile { display: flex; align-items: center; gap: 12px; padding: 25px 0; border-bottom: 1px solid #252527; > div:last-child { display: flex; flex-direction: column; } strong { font: 600 17px 'Oswald'; text-transform: uppercase; } span { color: #777; font-size: 9px; margin-top: 3px; } } nav { margin-top: 16px; button { width: 100%; height: 53px; display: grid; grid-template-columns: 30px 1fr 20px; align-items: center; text-align: left; border: 0; border-bottom: 1px solid #202022; background: transparent; color: white; font-size: 11px; svg { width: 18px; color: #888; &:last-child { width: 14px; } } &:hover { background: $red; padding-left: 10px; transform: scale(1.015); svg { color: white; } } } } .logout { margin-top: auto; height: 50px; display: flex; align-items: center; gap: 12px; border: 0; border-top: 1px solid #272729; background: transparent; color: #999; font-size: 11px; svg { width: 18px; } } }
+.chat-fab { position: fixed; z-index: 21; right: max(17px, calc(50% - 243px)); bottom: 86px; width: 52px; height: 52px; border: 0; border-radius: 50%; background: $red; color: white; box-shadow: 0 7px 24px rgba(227,27,35,.4); display: grid; place-items: center; svg { width: 23px; } span { position: absolute; top: 5px; right: 4px; padding: 1px 3px; background: white; color: $red; border-radius: 4px; font-size: 6px; font-weight: 800; } }
+.chat-sheet { position: fixed; z-index: 40; left: 50%; bottom: 0; width: min(100%, 520px); height: 80vh; background: white; transform: translate(-50%, 105%); transition: .3s ease; box-shadow: 0 -10px 50px rgba(0,0,0,.2); display: flex; flex-direction: column; &.open { transform: translate(-50%, 0); } .chat-head { height: 75px; padding: 12px 16px; background: $black; color: white; display: flex; gap: 10px; align-items: center; .ai-mark { width: 42px; height: 42px; display: grid; place-items: center; background: $red; border-radius: 50%; svg { width: 20px; } } > div:nth-child(2) { display: flex; flex-direction: column; } strong { font: 600 16px 'Oswald'; } span { color: #aaa; font-size: 8px; display: flex; align-items: center; gap: 4px; i { width: 5px; height: 5px; border-radius: 50%; background: #4dd27a; } } .icon-button { margin-left: auto; } } .messages { flex: 1; padding: 18px; overflow-y: auto; background: #f6f6f6; } .message { max-width: 80%; margin-bottom: 10px; padding: 11px 13px; background: white; font-size: 10px; line-height: 1.55; box-shadow: 0 2px 10px rgba(0,0,0,.04); &.user { margin-left: auto; background: $red; color: white; } } .quick-prompts { padding: 8px 14px; overflow-x: auto; display: flex; gap: 6px; button { flex: none; border: 1px solid $border; border-radius: 16px; background: white; padding: 6px 10px; font-size: 8px; } } .chat-input { min-height: 72px; padding: 9px 13px 14px; display: flex; gap: 8px; textarea { flex: 1; resize: none; border: 1px solid $border; padding: 10px; outline: 0; font-size: 10px; } button { width: 44px; border: 0; background: $red; color: white; display: grid; place-items: center; svg { width: 18px; } } } }
+.chat-head.collapsed { cursor: pointer; &:focus-visible { outline: 2px solid $red; outline-offset: -2px; } }
+
+.login-screen { width: 100%; max-width: 520px; min-height: 100vh; margin: auto; background: white; box-shadow: 0 0 45px rgba(0,0,0,.09); .login-visual { min-height: 42vh; padding: 25px 20px; display: flex; flex-direction: column; justify-content: space-between; background-size: cover; background-position: 65% center; color: white; h1 { margin: 0; font: 700 43px/.94 'Oswald'; } } .login-form { padding: 27px 25px; h2 { margin: 0; color: $red; font: 700 25px 'Oswald'; } > p { margin: 5px 0 20px; color: $muted; font-size: 10px; } > label { height: 50px; margin-bottom: 9px; border: 1px solid $border; display: flex; align-items: center; padding: 0 12px; gap: 9px; svg { width: 17px; color: #aaa; } input { flex: 1; border: 0; outline: 0; font-size: 11px; } } > small { display: block; text-align: center; color: $muted; font-size: 9px; b { color: $red; } } } .divider { height: 40px; display: flex; align-items: center; color: #aaa; font-size: 8px; &:before, &:after { content: ''; flex: 1; height: 1px; background: $border; } span { padding: 0 10px; } } .socials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 17px; button { height: 43px; border: 1px solid $border; background: white; font-weight: 800; font-size: 11px; } } }
+
+// Poster-like treatment based on the supplied mobile references.
+.zone-selector {
+  background: #111113;
+  color: white;
+  margin: 18px;
+  padding: 16px;
+  border-radius: 28px;
+  .level-pills {
+    display: flex;
+    gap: 7px;
+    margin-bottom: 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    button {
+      flex: none;
+      border: 0;
+      border-radius: 22px;
+      padding: 9px 15px;
+      background: #303033;
+      color: #ccc;
+      font-size: 10px;
+      font-weight: 700;
+      &.active { background: $red; color: white; }
+    }
+  }
+  > h3 { margin: 0 0 12px; font: 600 17px 'Oswald'; letter-spacing: .4px; }
+  .workout-grid {
+    gap: 10px;
+    button {
+      min-height: 158px;
+      padding: 0 0 11px;
+      border: 2px solid transparent;
+      border-radius: 10px;
+      overflow: hidden;
+      background: linear-gradient(160deg, #3f1e22, #251416);
+      align-items: stretch;
+      justify-content: flex-start;
+      transform: none;
+      .muscle-visual {
+        height: 104px;
+        margin-bottom: 9px;
+        position: relative;
+        display: grid;
+        place-items: center;
+        background-size: 300%;
+        filter: saturate(1.12) contrast(1.04) brightness(1.08);
+        > svg { width: 34px; color: white; filter: drop-shadow(0 2px 8px #000); }
+      }
+      strong, small { padding: 0 10px; }
+      strong { font-size: 14px; text-transform: none; color: white; }
+      small { color: #e3acaf; }
+      > svg:last-child { display: none; }
+      &:hover, &:focus-visible {
+        background: $red;
+        transform: scale(1.02);
+        .muscle-visual { filter: none; }
+        small { color: white; opacity: .85; }
+      }
+      &.my-training-tile {
+        background: linear-gradient(160deg, #3b211d, #231519);
+        .muscle-visual {
+          background-size: cover;
+          > svg { width: 38px; height: 38px; padding: 8px; border: 1px solid rgba(255,255,255,.85); border-radius: 50%; background: rgba(0,0,0,.4); color: white; }
+        }
+      }
+    }
+  }
+  .my-training-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 14px;
+    padding: 7px 0;
+    border: 0;
+    background: transparent;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .my-training-list { display: grid; gap: 9px; }
+  .my-training-card {
+    padding: 13px;
+    border: 1px solid #303036;
+    border-radius: 12px;
+    background: #222329;
+    .my-training-card-head, .my-training-card-head > div { display: flex; align-items: center; }
+    .my-training-card-head { justify-content: space-between; gap: 8px; }
+    .my-training-card-head > div { min-width: 0; gap: 8px; }
+    .my-training-card-head svg { flex: none; width: 17px; color: $red; }
+    strong { overflow: hidden; color: white; font: 600 15px 'Oswald'; text-overflow: ellipsis; }
+    small { flex: none; color: #99999f; font-size: 8px; }
+    p { margin: 9px 0 0; color: #c4c4c8; font-size: 10px; line-height: 1.5; white-space: pre-wrap; }
+    .my-training-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; button { min-height: 34px; padding: 0 10px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid #44454c; border-radius: 6px; background: transparent; color: white; font-size: 8px; font-weight: 800; svg { width: 14px; } &:first-child { border-color: $red; background: $red; } } }
+  }
+  .my-training-detail {
+    h2 { margin: 0 0 8px; color: white; font: 600 21px 'Oswald'; }
+    > p { margin: 0 0 19px; color: #c4c4c8; font-size: 10px; line-height: 1.6; white-space: pre-wrap; }
+    h3 { margin: 0 0 10px; color: #aaa; font: 700 10px 'Manrope'; letter-spacing: 1px; }
+  }
+  .my-training-exercises { display: grid; gap: 8px; button { min-height: 58px; padding: 8px 10px; display: grid; grid-template-columns: 24px 24px 1fr auto; align-items: center; gap: 7px; border: 1px solid #37383f; border-radius: 8px; background: #222329; color: white; text-align: left; > svg { width: 18px; color: $red; } strong { overflow: hidden; font: 600 13px 'Oswald'; text-overflow: ellipsis; } .my-exercise-index { color: #777; font: 600 10px 'Oswald'; } .my-exercise-start { display: flex; align-items: center; gap: 5px; color: #ff6a70; font-size: 8px; font-weight: 800; } &:active { border-color: $red; background: #30191b; } } }
+}
+
+.exercise-program {
+  background: $black;
+  margin: 18px;
+  padding: 0 12px 16px;
+  border-radius: 28px;
+  overflow: hidden;
+  .program-summary {
+    height: 245px;
+    margin: 0 -12px 12px;
+    padding: 22px 18px;
+    background-position: center;
+    background-size: cover;
+    color: white;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    > span { font-size: 9px; font-weight: 800; }
+    h2 { margin: 3px 0 8px; font: 600 27px 'Oswald'; text-transform: uppercase; }
+    > div { display: flex; gap: 18px; }
+    b { display: flex; align-items: center; gap: 4px; font-size: 10px; svg { width: 14px; } }
+    > small { margin-top: 10px; color: #ddd; font-size: 9px; }
+  }
+  .exercise-list {
+    display: grid;
+    gap: 9px;
+    > button {
+      min-height: 80px;
+      border: 0;
+      border-radius: 7px;
+      background: #2c2c2f;
+      color: white;
+      .exercise-thumb { min-height: 80px; }
+      strong { color: white; }
+      div > span, > svg { color: #aaa; }
+      &.current {
+        margin: 0 -8px;
+        padding-right: 8px;
+        background: $red;
+        transform: scale(1.02);
+        div > span, > svg { color: white; }
+      }
+    }
+  }
+}
+
+.workout-screen {
+  min-height: 100vh;
+  padding: 75px 18px 30px;
+  background: #000;
+  .workout-back {
+    top: 20px;
+    left: max(18px, calc(50% - 242px));
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    justify-content: center;
+    background: transparent;
+    svg { width: 28px; }
+  }
+  .reference-card {
+    min-height: calc(100vh - 105px);
+    padding: 30px 18px 18px;
+    border-radius: 30px;
+    background: #f6f7fb;
+    color: $black;
+    > header {
+      text-align: center;
+      h1 { margin: 0; color: $red; font: 700 30px 'Oswald'; }
+      p { margin: 2px 0 20px; font: 600 21px 'Oswald'; }
+    }
+  }
+  .phone-workout {
+    max-width: 380px;
+    margin: auto;
+    overflow: hidden;
+    border: 5px solid #050505;
+    border-radius: 28px 28px 10px 10px;
+    background: #050505;
+    box-shadow: 0 12px 30px rgba(0,0,0,.16);
+  }
+  .exercisedb-demo {
+    background: #080808;
+    img { display: block; width: 100%; max-height: 290px; object-fit: contain; background: #080808; }
+    small { display: block; padding: 8px 12px; color: #aaa; font-size: 9px; text-align: center; }
+  }
+  .exercise-instructions {
+    width: 100%; max-width: 360px; margin: 12px 0 0; padding: 11px 12px 11px 28px;
+    border: 1px solid #28282a; border-radius: 8px; color: #c7c7c9; font-size: 10px; line-height: 1.45;
+    li + li { margin-top: 5px; }
+  }
+  .workout-video {
+    height: 290px;
+    min-height: 0;
+    padding: 0;
+    background-size: cover;
+    background-position: 66% center;
+    .play-big { width: 58px; height: 58px; }
+    .motion-badge {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      width: 55px;
+      height: 55px;
+      border: 4px solid #c6d3e4;
+      border-radius: 50%;
+      background: rgba(255,255,255,.88);
+      color: $red;
+      display: grid;
+      place-items: center;
+      svg { width: 26px; }
+    }
+  }
+  .timer-area {
+    min-height: 300px;
+    padding: 24px 28px 20px;
+    background: #050505;
+    color: #fff;
+    h2 { margin: 0; color: white; font: 600 18px 'Oswald'; text-transform: uppercase; }
+    .digital-time { margin: 6px 0 16px; color: #fff; font: 700 54px/1 'Oswald'; letter-spacing: 2px; text-shadow: 0 2px 12px rgba(255,255,255,.12); }
+    .coach-tip {
+      width: calc(100% + 28px);
+      margin: 18px -14px 0;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-radius: 30px;
+      background: #343436;
+      color: white;
+      p { margin: 0; display: flex; flex-direction: column; color: #ddd; font-size: 9px; text-align: left; }
+      b { color: white; font-size: 10px; margin-bottom: 2px; }
+    }
+  }
+}
+
+.progress-dashboard {
+  margin: 18px;
+  padding: 16px;
+  border-radius: 28px;
+  background: #1b1b20;
+  color: white;
+  .dashboard-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  section { background: #2a292f; border-radius: 7px; }
+  .weight-card, .steps-card {
+    min-height: 175px;
+    padding: 13px;
+    position: relative;
+    overflow: hidden;
+    > span { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; svg { width: 17px; color: $red; } }
+  }
+  .weight-card {
+    > strong { display: block; margin-top: 19px; font: 600 32px 'Oswald'; small { font-size: 13px; } }
+    > b { position: absolute; top: 49px; right: 12px; color: #62df48; font-size: 8px; }
+    > svg { position: absolute; left: 10px; right: 10px; bottom: 9px; width: calc(100% - 20px); height: 80px; path { fill: rgba(239,0,72,.14); stroke: #ef0048; stroke-width: 3; } }
+  }
+  .steps-card {
+    > span svg { color: #b6fa00; }
+    .step-ring {
+      width: 115px;
+      height: 115px;
+      margin: 13px auto 0;
+      position: relative;
+      border-radius: 50%;
+      background: conic-gradient(#b6fa00 0 89%, #48484d 89%);
+      display: grid;
+      place-items: center;
+      &:after { content: ''; width: 78px; height: 78px; border-radius: 50%; background: #2a292f; }
+      strong { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; font: 600 25px 'Oswald'; small { color: #aaa; font-size: 11px; } }
+    }
+  }
+  .bar-card {
+    margin-top: 10px;
+    padding: 14px;
+    > div:first-child {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: end;
+      span { display: flex; align-items: center; gap: 6px; grid-column: 1 / -1; font-size: 11px; font-weight: 700; svg { width: 16px; color: #3184ff; } }
+      b { margin-top: 11px; font: 600 24px 'Oswald'; }
+      small { color: #aaa; font-size: 8px; text-align: right; }
+    }
+    &:last-child span svg { color: #ff5b13 !important; }
+    .bars {
+      height: 74px;
+      margin-top: 8px;
+      padding: 0 6px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px dashed #49484e;
+      i { width: 11px; border-radius: 7px; background: #3184ff; }
+      &.orange i { background: #ff5b13; }
+    }
+  }
+}
+
+/* Tablet layout: use the available canvas while keeping the familiar bottom nav. */
+@media (min-width: 700px) {
+  .app-shell, .login-screen { width: 100%; max-width: 1280px; min-height: 100vh; }
+  .app-shell { padding-bottom: 92px; }
+  .bottom-tabs { left: 50%; transform: translateX(-50%); width: min(100%, 1280px); }
+  .page-content { padding: 28px clamp(28px, 5vw, 64px) 42px; }
+  .app-header { height: 100px; padding-inline: clamp(24px, 5vw, 64px); }
+  .hero-strip { min-height: 220px; padding: 32px clamp(28px, 5vw, 64px); h2 { max-width: 620px; font-size: 38px; } }
+  .home-hero { height: 58vh; min-height: 500px; max-height: 740px; padding: 22px clamp(28px, 5vw, 64px) 42px; .home-copy h1 { font-size: clamp(58px, 8vw, 92px); } }
+  .home-actions { max-width: 1160px; margin: auto; padding: 28px 32px 38px; }
+  .zone-selector { max-width: 1160px; margin: 24px auto; padding: 24px; }
+  .zone-selector .workout-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .zone-selector .workout-grid button .muscle-visual { height: clamp(130px, 19vw, 220px); }
+  .exercise-program { max-width: 1160px; margin: 24px auto; padding: 0 20px 22px; }
+  .exercise-program .program-summary { height: 320px; margin-inline: -20px; padding: 28px; }
+  .exercise-program .exercise-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .profile-card { padding: 22px; }
+  .progress-dashboard { max-width: 1160px; margin: 24px auto; padding: 24px; }
+  .feed { max-width: 1100px; margin-inline: auto; }
+  .feed .feed-posts { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .chat-fab { right: max(24px, calc(50% - 620px)); }
+  .chat-sheet { width: min(100%, 760px); }
+  .side-panel { left: max(0px, calc(50% - 640px)); }
+  .workout-screen { padding-inline: 5vw; }
+  .workout-screen .reference-card { max-width: 900px; margin: auto; padding: 34px; }
+  .workout-screen .phone-workout { max-width: 560px; }
+  .workout-screen .workout-video { height: min(52vw, 430px); }
+}
+
+/* Desktop layout: persistent left navigation and wide, centered content. */
+@media (min-width: 1200px) {
+  .app-shell { width: calc(100% - 236px); max-width: none; min-height: 100vh; margin: 0 0 0 236px; padding-bottom: 32px; overflow: clip; box-shadow: none; }
+  .app-header { height: 92px; padding-inline: clamp(38px, 5vw, 90px); }
+  .hero-strip { min-height: 250px; padding-inline: clamp(38px, 5vw, 90px); h2 { font-size: 44px; } }
+  .page-content { max-width: 1500px; margin-inline: auto; padding: 32px clamp(38px, 5vw, 90px) 48px; }
+  .home-hero { height: clamp(320px, calc(100vh - 300px), 660px); min-height: 0; max-height: none; padding-inline: clamp(38px, 5vw, 90px); }
+  .home-actions { max-width: 1460px; padding-inline: clamp(38px, 5vw, 90px); }
+  .home-actions > *:not(.section-kicker) { display: inline-grid; width: calc(50% - 12px); margin-right: 20px; vertical-align: top; }
+  .home-actions > *:nth-of-type(odd) { margin-right: 0; }
+  .bottom-tabs { top: 0; bottom: 0; left: 0; width: 236px; height: 100vh; padding: 100px 16px 30px; transform: none; grid-template-columns: 1fr; grid-template-rows: repeat(5, 68px); align-content: center; border-top: 0; border-right: 1px solid #e8e8e8; }
+  .bottom-tabs::before { content: 'PRO FITNESS'; position: absolute; top: 34px; left: 28px; color: #e31b23; font: 700 22px 'Oswald'; letter-spacing: 1.5px; }
+  .bottom-tabs button { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 0 15px; border-radius: 9px; font-size: 13px; }
+  .bottom-tabs button svg { width: 22px; height: 22px; }
+  .zone-selector { max-width: 1420px; margin: 30px auto; padding: 28px; }
+  .zone-selector .workout-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .zone-selector .workout-grid button .muscle-visual { height: clamp(150px, 15vw, 250px); }
+  .exercise-program { max-width: 1420px; }
+  .exercise-program .program-summary { height: 380px; }
+  .exercise-program .exercise-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .feed .feed-posts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .chat-fab { display: none; }
+  .chat-sheet { left: auto; right: 28px; bottom: 0; width: min(520px, calc(100vw - 280px)); height: min(760px, 78vh); transform: translateY(calc(100% - 75px)); }
+  .chat-sheet.open { transform: translateY(0); }
+  .side-panel { left: 236px; transform: translateX(calc(-100% - 236px)); }
+  .workout-screen { min-height: 100vh; padding: 85px 40px 40px; }
+  .workout-screen .reference-card { max-width: 1000px; }
+  .workout-screen .phone-workout { max-width: 640px; }
+  .workout-screen .workout-video { height: min(48vw, 480px); }
+  .login-screen { min-height: calc(100vh - 32px); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(440px, .85fr); align-items: stretch; box-shadow: none; }
+  .login-screen .login-visual { min-height: 100%; padding: 48px; h1 { font-size: clamp(58px, 5vw, 82px); } }
+  .login-screen .login-form { width: 100%; max-width: 640px; align-self: center; margin: auto; padding: 40px clamp(32px, 4vw, 64px) 110px; }
+}
+
+.bottom-tabs button.locked { opacity: .38; filter: grayscale(1); }
+.drawer-profile { width: 100%; border: 0; background: transparent; color: white; text-align: left; }
+.drawer-profile.auth-link { position: relative; cursor: pointer; > svg { width: 16px; margin-left: auto; color: #777; } }
+.restricted-screen { position: relative; min-height: 260px; }
+.restricted-content { opacity: .68; filter: grayscale(.55); pointer-events: none; user-select: none; }
+.restricted-overlay { position: absolute; z-index: 4; inset: 14px; min-height: 210px; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px solid rgba(227,27,35,.16); border-radius: 12px; background: rgba(255,255,255,.42); box-shadow: 0 12px 35px rgba(0,0,0,.06); text-align: center; > svg { width: 28px; height: 28px; color: $red; } > strong { color: $black; font: 600 17px 'Oswald'; } .primary-button { width: min(100%, 300px); } }
+.zone-selector .restricted-overlay { inset: 16px; background: rgba(15,15,17,.42); > strong { color: white; } }
+.login-visual { position: relative; .auth-menu-button { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 12px; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.28); color: white; svg { width: 21px; } } }
+.login-screen .login-form { padding-bottom: 90px; }
+.login-screen .socials button { min-width: 0; padding: 0 3px; font-size: 10px; white-space: nowrap; }
+.login-screen .login-form > small { font-size: 12px; line-height: 1.6; }
+.login-screen .login-form > small + small.forgot-password { margin-top: 8px; }
+.login-screen .login-form > p { font-size: 12px; }
+.login-screen .login-form > label input { font-size: 13px; }
+.login-screen .login-form .divider { font-size: 11px; }
+.login-screen .login-form > .primary-button + small { margin-top: 14px; font-size: 14px; }

@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react'
+import { AppHeader } from '../../../components/AppHeader/AppHeader'
+import { HeroStrip } from '../../../components/HeroStrip/HeroStrip'
+import { RestrictedOverlay } from '../../../components/RestrictedOverlay/RestrictedOverlay'
+
+
+import { Button } from '../../../components/Button/Button'
+
+import { EmptyState } from '../../../components/EmptyState/EmptyState'
+
+import { FRONT_TEXT, PLAN_SECTION_HEADER_PATTERN } from '../../../text.constants'
+
+import { FRONT_ERRORS } from '../../../errors'
+
+import { useQueryClient } from '@tanstack/react-query'
+
+import { api, trainingApi } from '../../../api/client'
+
+import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
+
+import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
+
+import type { Group } from '../../../Types'
+
+import type { CustomTraining, Exercise, ExerciseVideo, TrainingLevel } from '../../../Types'
+
+import { Activity, ArrowLeft, Check, ChevronRight, Clock3, Dumbbell, Flame, Footprints, PencilLine, Pause, Play, Plus, Trophy } from 'lucide-react'
+
+import './TrainingScreen.module.scss'
+
+
+
+export function planExerciseNames(content: string, title: string) {
+  const found = content.split(/\r?\n/).flatMap((rawLine) => {
+    const line = rawLine.trim()
+    if (!line || PLAN_SECTION_HEADER_PATTERN.test(line)) return []
+    const isListItem = /^(?:[•*▪-]|\d+[.)])\s*/.test(line)
+    const clean = line.replace(/^(?:[•*▪-]|\d+[.)])\s*/, '').trim()
+    const separator = clean.search(/\s(?:—|–|-|:|,)\s|\s+\d+\s*(?:×|x)\s*\d+/i)
+    if (!isListItem && separator < 0) return []
+    const exerciseName = (separator > 0 ? clean.slice(0, separator) : clean).trim()
+    return exerciseName ? [exerciseName] : []
+  })
+  const unique = [...new Set(found.map((name) => name.replace(/\s+/g, ' '))) ]
+  return unique.length ? unique : [title]
+}
+
+export function MyTrainingsSection({ authenticated, onLogin, onCreate, onBack, onEdit, onStartExercise }: { authenticated: boolean; onLogin: () => void; onCreate: () => void; onBack: () => void; onEdit: (training: CustomTraining) => void; onStartExercise: (exercise: Exercise) => void }) {
+  const { data: trainings = [], isLoading, isError } = useCustomTrainings(authenticated)
+  const completeTraining = useCompleteCustomTraining()
+  const [opened, setOpened] = useState<CustomTraining | null>(null)
+  const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
+  const finish = async (training: CustomTraining) => {
+    const duration = Math.max(5, planExerciseNames(training.content, training.title).length * 5)
+    try {
+      await completeTraining.mutateAsync({ id: training.id, duration })
+      setNotice({ text: FRONT_TEXT.completedTraining(training.title), error: false })
+    } catch (finishError) {
+      setNotice({ text: finishError instanceof Error ? finishError.message : FRONT_ERRORS.completeTraining, error: true })
+    }
+  }
+  return <>
+    <button className="my-training-back" onClick={opened ? () => setOpened(null) : onBack}><ArrowLeft size={16} /> {opened ? FRONT_TEXT.text158 : FRONT_TEXT.text159}</button>
+    {notice && <p className={notice.error ? 'api-error' : 'api-success'}>{notice.text}</p>}
+    {!authenticated ? <EmptyState icon={<Dumbbell />} action={<Button onClick={onLogin}>{FRONT_TEXT.text033}{' '}<ChevronRight /></Button>}>{FRONT_TEXT.text032}</EmptyState>
+      : isLoading ? <p className="intro">{FRONT_TEXT.text034}</p>
+      : isError ? <EmptyState icon={<Dumbbell />} action={<Button onClick={onCreate}>{FRONT_TEXT.text036}{' '}<Plus /></Button>}>{FRONT_TEXT.text035}</EmptyState>
+      : !trainings.length ? <EmptyState icon={<Dumbbell />} action={<Button onClick={onCreate}>{FRONT_TEXT.text036}{' '}<Plus /></Button>}>{FRONT_TEXT.text037}</EmptyState>
+      : opened ? <section className="my-training-detail"><h2>{opened.title}</h2><p>{opened.content || FRONT_TEXT.text160}</p><h3>{FRONT_TEXT.text038}</h3><div className="my-training-exercises">{planExerciseNames(opened.content, opened.title).map((name, index) => <button key={`${opened.id}-${index}`} onClick={() => onStartExercise({ id: `custom-${opened.id}-${index}`, name, muscleGroup: opened.title, duration: 5, calories: 35, videoAvailable: false })}><span className="my-exercise-index">{String(index + 1).padStart(2, '0')}</span><Dumbbell /><strong>{name}</strong><span className="my-exercise-start">{FRONT_TEXT.text039}{' '}<Play size={14} /></span></button>)}</div></section>
+      : <div className="my-training-list">{trainings.map((training) => <article className="my-training-card" key={training.id}><div className="my-training-card-head"><div><Dumbbell /><strong>{training.title}</strong></div><small>{new Date(training.createdAt).toLocaleDateString('ru-RU')}</small></div><p>{training.content || FRONT_TEXT.text161}</p><div className="my-training-actions"><button onClick={() => setOpened(training)}><Play size={14} /> {FRONT_TEXT.text040}</button><button onClick={() => onEdit(training)}><PencilLine size={14} /> {FRONT_TEXT.text041}</button><button disabled={completeTraining.isPending} onClick={() => void finish(training)}><Check size={14} /> {FRONT_TEXT.text042}</button></div></article>)}</div>}
+  </>
+}
+
+export function TrainingScreen({ onMenu, onBack, select, level, onLevelChange, authenticated, onLogin, onCreate, showMyTrainings, setShowMyTrainings, onEdit, onStartExercise }: { onMenu: () => void; onBack: () => void; select: (g: Group) => void; level: TrainingLevel; onLevelChange: (level: TrainingLevel) => void; authenticated: boolean; onLogin: () => void; onCreate: () => void; showMyTrainings: boolean; setShowMyTrainings: (show: boolean) => void; onEdit: (training: CustomTraining) => void; onStartExercise: (exercise: Exercise) => void }) {
+  return <><AppHeader title={FRONT_TEXT.text162} onMenu={onMenu} onBack={onBack} /><HeroStrip eyebrow={FRONT_TEXT.text163} title={FRONT_TEXT.text164} /><main className={`page-content zone-selector ${authenticated ? '' : 'restricted-screen'}`}>
+    <div className={authenticated ? '' : 'restricted-content'}>{showMyTrainings ? <MyTrainingsSection authenticated={authenticated} onLogin={onLogin} onCreate={onCreate} onBack={() => setShowMyTrainings(false)} onEdit={onEdit} onStartExercise={onStartExercise} /> : <><div className="level-pills">{TRAINING_LEVELS.map((item) => <button key={item.value} className={level === item.value ? 'active' : ''} onClick={() => onLevelChange(item.value)}>{item.label}</button>)}</div>
+      <h3>{FRONT_TEXT.text043}</h3>
+      <div className="workout-grid">{MUSCLE_GROUPS.map((group, i) => <button key={group.name} onClick={() => select(group.name)}><div className="muscle-visual" style={{ backgroundImage: `linear-gradient(180deg, transparent 30%, rgba(10,10,12,.85)), url(${HERO_IMAGE})`, backgroundPosition: `${55 + (i % 3) * 12}% center` }}><Dumbbell /></div><strong>{group.name}</strong><small>{group.meta}</small><ChevronRight /></button>)}<button key="my-trainings" className="my-training-tile" onClick={() => setShowMyTrainings(true)}><div className="muscle-visual" style={{ backgroundImage: `linear-gradient(180deg, transparent 30%, rgba(10,10,12,.85)), url(${HERO_IMAGE})`, backgroundPosition: 'center' }}><Dumbbell /></div><strong>{FRONT_TEXT.text044}</strong><small>{FRONT_TEXT.text045}</small><ChevronRight /></button></div></>}</div>{!authenticated && <RestrictedOverlay onLogin={onLogin} />}
+  </main></>
+}

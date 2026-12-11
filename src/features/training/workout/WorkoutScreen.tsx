@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react'
+
+
+import { Button } from '../../../components/Button/Button'
+
+import { EmptyState } from '../../../components/EmptyState/EmptyState'
+
+import { FRONT_TEXT, PLAN_SECTION_HEADER_PATTERN } from '../../../text.constants'
+
+import { FRONT_ERRORS } from '../../../errors'
+
+import { useQueryClient } from '@tanstack/react-query'
+
+import { api, trainingApi } from '../../../api/client'
+
+import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
+
+import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
+
+import type { Group } from '../../../Types'
+
+import type { CustomTraining, Exercise, ExerciseVideo, TrainingLevel } from '../../../Types'
+
+import { Activity, ArrowLeft, Check, ChevronRight, Clock3, Dumbbell, Flame, Footprints, PencilLine, Pause, Play, Plus, Trophy } from 'lucide-react'
+
+import './WorkoutScreen.module.scss'
+
+
+
+export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }: { exercise: Exercise; level: TrainingLevel; back: () => void; authenticated: boolean; onLogin: () => void }) {
+  const queryClient = useQueryClient()
+  const duration = LEVEL_DURATIONS[level]
+  const [seconds, setSeconds] = useState(duration)
+  const [running, setRunning] = useState(false)
+  const [completion, setCompletion] = useState('')
+  const [videoStarted, setVideoStarted] = useState(false)
+  const [activeVideo, setActiveVideo] = useState<ExerciseVideo | null>(null)
+  const videos = useExerciseVideos(exercise.videoAvailable === false || exercise.animationUrl ? '' : exercise.name)
+
+  useEffect(() => {
+    setVideoStarted(false)
+    setActiveVideo(null)
+    setSeconds(duration)
+    setRunning(false)
+    setCompletion('')
+  }, [exercise.id, exercise.name, duration])
+  useEffect(() => {
+    if (exercise.videoAvailable === false || exercise.animationUrl) return
+    const result = videos.data
+    if (!result) return
+    setActiveVideo(result.matched ? result.videos[0] ?? null : null)
+    setVideoStarted(false)
+  }, [videos.data, exercise.videoAvailable, exercise.animationUrl])
+  useEffect(() => {
+    if (!running) return
+    if (seconds <= 0) {
+      setRunning(false)
+      return
+    }
+    const id = window.setTimeout(() => setSeconds((s) => Math.max(0, s - 1)), 1000)
+    return () => window.clearTimeout(id)
+  }, [running, seconds])
+  useEffect(() => {
+    if (seconds !== 0 || !authenticated) return
+    trainingApi.complete(exercise.id, duration, exercise.name).then(() => {
+      setCompletion(FRONT_TEXT.text172)
+      void queryClient.invalidateQueries({ queryKey: ['progress'] })
+    }).catch((error) => setCompletion(error instanceof Error ? error.message : FRONT_ERRORS.saveWorkout))
+  }, [seconds, authenticated, exercise.id, exercise.name, duration, queryClient])
+  return <div className="workout-screen">
+    <button className="workout-back" onClick={back}><ArrowLeft /></button>
+    <section className="reference-card">
+      <header><h1>{exercise.videoAvailable === false ? FRONT_TEXT.text135 : FRONT_TEXT.text173}</h1>{exercise.videoAvailable === false && <p>{FRONT_TEXT.text052}</p>}</header>
+      <div className="phone-workout">
+        {exercise.animationUrl && <div className="exercisedb-demo"><img src={exercise.animationUrl} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} /><small>{FRONT_TEXT.text053}</small></div>}
+        {exercise.videoAvailable !== false && (activeVideo && videoStarted
+          ? <div className="wger-player">{activeVideo.provider === 'youtube'
+            ? <iframe key={activeVideo.url} className="wger-video" src={`${activeVideo.url}?autoplay=1&controls=1`} title={FRONT_TEXT.exerciseVideoTitle(activeVideo.exerciseName)} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />
+            : <video key={activeVideo.url} className="wger-video" src={activeVideo.url} controls autoPlay playsInline preload="metadata" aria-label={FRONT_TEXT.exerciseVideoTitle(activeVideo.exerciseName)} />}</div>
+          : <div className="workout-video" style={{ backgroundImage: `linear-gradient(180deg, rgba(0,0,0,.05), rgba(0,0,0,.28)), url(${HERO_IMAGE})` }}><button className="play-big" disabled={!activeVideo || videos.isLoading} onClick={() => setVideoStarted(true)} aria-label={FRONT_TEXT.text174}><Play /></button><span className="motion-badge"><Activity /></span></div>)}
+        {exercise.videoAvailable !== false && activeVideo && <div className="wger-attribution"><strong>{exercise.name}</strong><small>{FRONT_TEXT.text054}{' '}{activeVideo.author} · <a href={activeVideo.licenseUrl} target="_blank" rel="noreferrer">{activeVideo.licenseName}</a></small><a href={activeVideo.exerciseUrl} target="_blank" rel="noreferrer">{FRONT_TEXT.text055}</a></div>}
+        {exercise.videoAvailable !== false && videos.isError && <p className="api-error">{FRONT_ERRORS.exerciseVideo}</p>}
+         {exercise.videoAvailable !== false && videos.data?.matched && videos.data.videos.length > 1 && <div className="wger-video-list matched-videos">{videos.data.videos.map((item, index) => <button key={item.id} className={activeVideo?.id === item.id ? 'selected' : ''} onClick={() => { setActiveVideo(item); setVideoStarted(false) }}><Play size={14} /><span>{FRONT_TEXT.text057}{' '}{index + 1}</span><small>{item.duration ? FRONT_TEXT.videoDuration(Math.round(item.duration)) : FRONT_TEXT.text057}</small></button>)}</div>}
+        <main className="timer-area"><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{FRONT_TEXT.text058}{String(seconds).padStart(2, '0')}</strong>
+          <Button onClick={() => { if (running) { setRunning(false); return } if (seconds === 0) { setSeconds(duration); setCompletion('') } setRunning(true) }}>{running ? FRONT_TEXT.text175 : seconds === 0 ? FRONT_TEXT.text176 : FRONT_TEXT.text039} {seconds === 0 ? <Check /> : running ? <Pause /> : <Play />}</Button>
+          {completion && <p className={completion.includes(FRONT_TEXT.text177) ? 'api-success' : 'api-error'}>{completion}</p>}
+          {seconds === 0 && !authenticated && <button className="auth-inline" onClick={onLogin}>{FRONT_TEXT.text059}</button>}
+          <div className="coach-tip"><div className="avatar small">{FRONT_TEXT.text004}</div><p><b>{seconds === 0 ? FRONT_TEXT.text178 : FRONT_TEXT.text179}</b>{running ? FRONT_TEXT.text180 : FRONT_TEXT.text181}</p></div>
+        </main>
+      </div>
+    </section>
+  </div>
+}

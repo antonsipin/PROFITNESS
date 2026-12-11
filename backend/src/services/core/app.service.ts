@@ -1,0 +1,463 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common'
+import { BACKEND_TEXT } from '../../text.constants'
+import { JwtService } from '@nestjs/jwt'
+import * as bcrypt from 'bcryptjs'
+import { Prisma } from '@prisma/client'
+import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import { EventsService } from '../infrastructure/events.service'
+import { PrismaService } from '../infrastructure/prisma.service'
+import { RedisService } from '../infrastructure/redis.service'
+import { WgerService } from '../exercises/wger.service'
+import { FeedGateway } from '../../gateways/feed.gateway'
+import nodemailer from 'nodemailer'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEFAULT_GEMINI_MODEL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES, TRANSLATE_API_URL } from '../../constants'
+
+@Injectable()
+export class AppService {
+  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService, private readonly events: EventsService, private readonly jwt: JwtService, private readonly wger: WgerService, private readonly feedGateway: FeedGateway) {}
+
+  health() { return { status: 'ok', services: { api: 'ok' } } }
+
+  async trainingDay(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, trainingDay: true } })
+    if (!user) throw new NotFoundException(BACKEND_TEXT.text004)
+    const moscowDateNumber = (date: Date) => {
+      const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date)
+      const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+      return Date.UTC(Number(values.year), Number(values.month) - 1, Number(values.day))
+    }
+    const day = Math.max(1, Math.floor((moscowDateNumber(new Date()) - moscowDateNumber(user.createdAt)) / 86_400_000) + 1)
+    if (day > user.trainingDay) {
+      await this.prisma.user.updateMany({ where: { id: userId, trainingDay: { lt: day } }, data: { trainingDay: day } })
+    }
+    return { day, registeredAt: user.createdAt }
+  }
+
+  async login(identifier: string, password: string) {
+    const login = identifier.trim().toLowerCase()
+    const digits = identifier.replace(/\D/g, '')
+    const where: Prisma.UserWhereInput[] = login.includes('@')
+      ? [{ email: login }]
+      : /^\+?[\d\s()-]+$/.test(identifier.trim()) && digits.length >= 7
+        ? [{ phone: digits }]
+        : [{ username: login }]
+    const user = await this.prisma.user.findFirst({ where: { OR: where } })
+    if (!user || !(await bcrypt.compare(password, user.password))) throw new UnauthorizedException(BACKEND_TEXT.text005)
+    const accessToken = await this.jwt.signAsync({ sub: user.id, email: user.email }, { expiresIn: AUTH_TOKEN_TTL.access })
+    const refreshToken = await this.jwt.signAsync({ sub: user.id, type: 'refresh' }, { expiresIn: AUTH_TOKEN_TTL.refresh })
+    return { accessToken, refreshToken, user: this.toProfile(user) }
+  }
+
+  async register(fullName: string, email: string | undefined, password: string, username?: string, phone?: string) {
+    const normalizedEmail = email?.trim().toLowerCase() || undefined
+    const normalizedUsername = username?.trim().toLowerCase() || undefined
+    const normalizedPhone = phone ? phone.replace(/\D/g, '') : undefined
+    if (!fullName?.trim()) throw new ConflictException(BACKEND_TEXT.text006)
+    if (!normalizedEmail && !normalizedUsername && !normalizedPhone) throw new ConflictException(BACKEND_TEXT.text007)
+    if (normalizedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) throw new ConflictException(BACKEND_TEXT.text008)
+    if (normalizedUsername && !/^[a-z0-9._-]{3,30}$/.test(normalizedUsername)) throw new ConflictException(BACKEND_TEXT.text009)
+    if (normalizedPhone && (normalizedPhone.length < 7 || normalizedPhone.length > 15)) throw new ConflictException(BACKEND_TEXT.text010)
+    if (password.length < 8) throw new ConflictException(BACKEND_TEXT.text011)
+    const lookup: Prisma.UserWhereInput[] = []
+    if (normalizedEmail) lookup.push({ email: normalizedEmail })
+    if (normalizedUsername) lookup.push({ username: normalizedUsername })
+    if (normalizedPhone) lookup.push({ phone: normalizedPhone })
+    if (await this.prisma.user.findFirst({ where: { OR: lookup } })) throw new ConflictException(BACKEND_TEXT.text012)
+    const user = await this.prisma.user.create({ data: { fullName: fullName.trim(), email: normalizedEmail, username: normalizedUsername, phone: normalizedPhone, password: await bcrypt.hash(password, PASSWORD_HASH_ROUNDS) } })
+    const accessToken = await this.jwt.signAsync({ sub: user.id, email: user.email }, { expiresIn: AUTH_TOKEN_TTL.access })
+    const refreshToken = await this.jwt.signAsync({ sub: user.id, type: 'refresh' }, { expiresIn: AUTH_TOKEN_TTL.refresh })
+    return { accessToken, refreshToken, user: this.toProfile(user) }
+  }
+
+  async requestPasswordReset(email: string) {
+    const normalizedEmail = email?.trim().toLowerCase()
+    if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) throw new BadRequestException(BACKEND_TEXT.text013)
+    const user = await this.prisma.user.findUnique({ where: { email: normalizedEmail } })
+    // Keep response identical for known and unknown addresses to prevent account enumeration.
+    if (!user) return { message: BACKEND_TEXT.text014 }
+    const host = process.env.SMTP_HOST
+    const from = process.env.SMTP_FROM
+    if (!host || !from) throw new ServiceUnavailableException(BACKEND_TEXT.text015)
+    const token = randomBytes(32).toString('hex')
+    const tokenHash = createHash('sha256').update(token).digest('hex')
+    await this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } })
+    await this.prisma.passwordResetToken.create({ data: { tokenHash, userId: user.id, expiresAt: new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS) } })
+    const appUrl = process.env.CLIENT_APP_URL ?? DEFAULT_CLIENT_APP_URL
+    const link = `${appUrl}/?resetToken=${encodeURIComponent(token)}`
+    const transporter = nodemailer.createTransport({
+      host,
+      port: Number(process.env.SMTP_PORT ?? 587),
+      secure: process.env.SMTP_SECURE === 'true',
+      auth: process.env.SMTP_USER ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD ?? '' } : undefined,
+    })
+    try {
+      await transporter.sendMail({ from, to: normalizedEmail, subject: BACKEND_TEXT.text016, text: BACKEND_TEXT.passwordResetEmailText(link), html: BACKEND_TEXT.passwordResetEmailHtml(link) })
+    } catch {
+      await this.prisma.passwordResetToken.deleteMany({ where: { tokenHash } })
+      throw new ServiceUnavailableException(BACKEND_TEXT.text017)
+    }
+    return { message: BACKEND_TEXT.text014 }
+  }
+
+  async resetPassword(token: string, password: string) {
+    if (!token || typeof password !== 'string' || password.length < 8) throw new BadRequestException(BACKEND_TEXT.text018)
+    const tokenHash = createHash('sha256').update(token).digest('hex')
+    const record = await this.prisma.passwordResetToken.findUnique({ where: { tokenHash } })
+    if (!record || record.expiresAt <= new Date()) {
+      if (record) await this.prisma.passwordResetToken.delete({ where: { id: record.id } })
+      throw new BadRequestException(BACKEND_TEXT.text019)
+    }
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: record.userId }, data: { password: await bcrypt.hash(password, PASSWORD_HASH_ROUNDS) } }),
+      this.prisma.passwordResetToken.deleteMany({ where: { userId: record.userId } }),
+    ])
+    return { message: BACKEND_TEXT.text020 }
+  }
+
+  async profile(userId?: string) {
+    const cacheKey = `profile:${userId ?? 'demo'}`
+    const cached = await this.redis.get<Record<string, unknown>>(cacheKey)
+    if (cached) return cached
+    const user = userId ? await this.prisma.user.findUnique({ where: { id: userId } }) : DEMO_USER_ID ? await this.prisma.user.findUnique({ where: { id: DEMO_USER_ID } }) : await this.prisma.user.findFirst()
+    if (!user) return { id: 'demo', fullName: BACKEND_TEXT.text021, email: 'anna@example.com', gender: '', avatarUrl: null, height: 0, weight: 0, age: 0, level: 'prepared' }
+    const result = this.toProfile(user)
+    await this.redis.set(cacheKey, result)
+    return result
+  }
+
+  async updateProfile(data: Record<string, unknown>, userId?: string) {
+    const user = await this.resolveUser(userId)
+    const result = await this.prisma.user.update({ where: { id: user.id }, data: this.profileData(data) })
+    await this.redis.set(`profile:${user.id}`, this.toProfile(result))
+    return this.toProfile(result)
+  }
+
+  async updateAvatar(userId: string, file?: { mimetype: string; buffer: Buffer }) {
+    if (!file) throw new BadRequestException(BACKEND_TEXT.text022)
+    const extension = AVATAR_MEDIA_TYPES[file.mimetype]
+    if (!extension) throw new BadRequestException(BACKEND_TEXT.text023)
+    const user = await this.resolveUser(userId)
+    const uploadDirectory = join(process.cwd(), 'uploads')
+    await mkdir(uploadDirectory, { recursive: true })
+    const filename = `${randomUUID()}.${extension}`
+    await writeFile(join(uploadDirectory, filename), file.buffer, { flag: 'wx' })
+    const previous = user.avatarUrl
+    const result = await this.prisma.user.update({ where: { id: user.id }, data: { avatarUrl: `/uploads/${filename}` } })
+    if (previous?.startsWith('/uploads/') && !previous.slice(9).includes('/')) {
+      await unlink(join(uploadDirectory, previous.slice(9))).catch(() => undefined)
+    }
+    const profile = this.toProfile(result)
+    await this.redis.set(`profile:${user.id}`, profile)
+    return profile
+  }
+
+  async listExercises(group?: string) {
+    const bodyPart = group ? EXERCISE_DB_BODY_PART_BY_GROUP[group] : undefined
+    if (group && bodyPart) return this.listExerciseDbGroup(group, bodyPart)
+    const stored = await this.prisma.exercise.findMany({ where: group ? { muscleGroup: group } : undefined }).catch(() => [])
+    const curated = SEED_EXERCISES.filter((exercise) => !group || exercise.muscleGroup === group)
+    const candidates = [...new Map([...curated, ...stored].map((exercise) => [exercise.name, exercise])).values()]
+    const checked = await Promise.all(candidates.map(async (exercise) => {
+      try { return (await this.wger.getVideos(exercise.name)).matched ? exercise : null }
+      catch { return null }
+    }))
+    return checked.filter((exercise): exercise is NonNullable<typeof exercise> => exercise !== null)
+  }
+
+  private async listExerciseDbGroup(group: string, bodyPart: string) {
+    const cacheKey = `exercisedb:v1:${bodyPart}:ru-v1`
+    const cached = await this.redis.get<unknown[]>(cacheKey)
+    if (cached) return cached
+    if (group === BACKEND_TEXT.text024) {
+      const previousPressCache = await this.redis.get<unknown[]>('exercisedb:v1:press:ru-v2')
+      if (previousPressCache) return previousPressCache
+    }
+
+    const records: unknown[] = []
+    const url = new URL(EXERCISE_DB_API_URL)
+    url.searchParams.set('limit', '100')
+    url.searchParams.set('bodyParts', bodyPart)
+    const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+    if (!response.ok) throw new ServiceUnavailableException(BACKEND_TEXT.text025)
+    const payload = await response.json() as { data?: unknown[]; exercises?: unknown[] }
+    records.push(...(payload.data ?? payload.exercises ?? []))
+    const seenNames = new Set<string>()
+    const selected = records.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === 'object'))
+      .filter((item) => {
+        const bodyParts = Array.isArray(item.bodyParts) ? item.bodyParts : []
+        const targets = Array.isArray(item.targetMuscles) ? item.targetMuscles : []
+        const matchesBodyPart = bodyParts.some((value) => String(value).trim().toLocaleLowerCase() === bodyPart)
+        const relevantTarget = group !== BACKEND_TEXT.text024 || targets.some((value) => /^(abs?|abdominals?|obliques?|upper abs|lower abs|core)$/i.test(String(value).trim()))
+        const normalizedName = String(item.name ?? '').trim().toLocaleLowerCase()
+        if (!matchesBodyPart || !relevantTarget || seenNames.has(normalizedName)) return false
+        seenNames.add(normalizedName)
+        return true
+      })
+      .filter((item) => typeof item.exerciseId === 'string' && typeof item.name === 'string' && typeof item.gifUrl === 'string')
+      .map((item) => ({
+        id: `exercisedb-${item.exerciseId}`,
+        name: String(item.name).replace(/\b\w/g, (letter) => letter.toLocaleUpperCase('ru-RU')),
+        muscleGroup: group,
+        duration: 5,
+        calories: 30,
+        image: String(item.gifUrl),
+        animationUrl: String(item.gifUrl),
+        instructions: Array.isArray(item.instructions) ? item.instructions.filter((line): line is string => typeof line === 'string') : [],
+        targetMuscles: Array.isArray(item.targetMuscles) ? item.targetMuscles.filter((line): line is string => typeof line === 'string') : [],
+        equipments: Array.isArray(item.equipments) ? item.equipments.filter((line): line is string => typeof line === 'string') : [],
+        videoAvailable: false,
+      }))
+
+    if (!selected.length) throw new ServiceUnavailableException(BACKEND_TEXT.exerciseDbGroupEmpty(group))
+    const localized = await this.translateExerciseDbItems(selected)
+    await this.redis.set(cacheKey, localized, 86400)
+    return localized
+  }
+
+  private async translateExerciseDbItems<T extends { name: string; instructions: string[] }>(items: T[]): Promise<T[]> {
+    const translated = items.map((item) => ({ ...item, name: '', instructions: [] as string[] }))
+    const batches: number[][] = []
+    let batch: number[] = []
+    let batchSize = 0
+    items.forEach((item, index) => {
+      const size = item.name.length + item.instructions.reduce((total, line) => total + line.length, 0)
+      if (batch.length && batchSize + size > 3800) { batches.push(batch); batch = []; batchSize = 0 }
+      batch.push(index)
+      batchSize += size
+    })
+    if (batch.length) batches.push(batch)
+
+    const translateBatch = async (indexes: number[]) => {
+      const fields: Array<{ token: string; text: string }> = []
+      for (const index of indexes) {
+        fields.push({ token: `@@NAME_${index}@@`, text: items[index].name })
+        items[index].instructions.forEach((text, line) => fields.push({ token: `@@INSTRUCTION_${index}_${line}@@`, text }))
+      }
+      const params = new URLSearchParams({ client: 'gtx', sl: 'en', tl: 'ru', dt: 't', q: fields.map(({ token, text }) => `${token} ${text}`).join('\n') })
+      let response = await fetch(`${TRANSLATE_API_URL}?${params}`, { signal: AbortSignal.timeout(20000) })
+      if (!response.ok && response.status >= 500) {
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        response = await fetch(`${TRANSLATE_API_URL}?${params}`, { signal: AbortSignal.timeout(20000) })
+      }
+      if (!response.ok) throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+      const payload = await response.json() as [Array<[string]>]
+      const text = payload[0]?.map((segment) => segment[0] ?? '').join('') ?? ''
+      const values = new Map<string, string>()
+      const parts = text.split(/@@([A-Z]+_\d+(?:_\d+)?)@@/g)
+      for (let part = 1; part < parts.length; part += 2) values.set(parts[part], parts[part + 1]?.trim() ?? '')
+      for (const index of indexes) {
+        const name = values.get(`NAME_${index}`)
+        if (!name) throw new ServiceUnavailableException(BACKEND_TEXT.text027)
+        const instructions = items[index].instructions.map((_, line) => values.get(`INSTRUCTION_${index}_${line}`))
+        if (instructions.some((line) => !line)) throw new ServiceUnavailableException(BACKEND_TEXT.text028)
+        const nameOverrides: Record<string, string> = {
+          'plank power point': BACKEND_TEXT.text029,
+          'cable side bend with bosu ball': BACKEND_TEXT.text030,
+          'band bicycle crunch': BACKEND_TEXT.text031,
+        }
+        translated[index].name = (nameOverrides[items[index].name.toLocaleLowerCase()] ?? name)
+          .replace(/\bBosu\b/gi, BACKEND_TEXT.text032)
+          .replace(/\bPower Point\b/gi, BACKEND_TEXT.text033)
+        translated[index].instructions = instructions as string[]
+      }
+    }
+
+    for (let offset = 0; offset < batches.length; offset += 4) {
+      await Promise.all(batches.slice(offset, offset + 4).map(translateBatch))
+    }
+    return translated
+  }
+
+  async saveCustom(title: string, content: string, userId?: string) {
+    const user = await this.resolveUser(userId)
+    const workout = await this.prisma.workout.create({ data: { userId: user.id, title: title.trim(), content: content.trim() } })
+    await this.events.publish('training.created', { workoutId: workout.id, userId: user.id })
+    return workout
+  }
+
+  async customTrainings(userId?: string) {
+    const user = await this.resolveUser(userId)
+    return this.prisma.workout.findMany({
+      where: { userId: user.id, exerciseId: null, completedAt: null },
+      select: { id: true, title: true, content: true, createdAt: true },
+      orderBy: { createdAt: 'desc' },
+    })
+  }
+
+  async updateCustomTraining(id: string, title: string, content: string, userId?: string) {
+    const user = await this.resolveUser(userId)
+    const workout = await this.prisma.workout.findFirst({ where: { id, userId: user.id, exerciseId: null, completedAt: null } })
+    if (!workout) throw new NotFoundException(BACKEND_TEXT.text034)
+    const updated = await this.prisma.workout.update({
+      where: { id: workout.id },
+      data: { title: title.trim(), content: content.trim() },
+      select: { id: true, title: true, content: true, createdAt: true },
+    })
+    await this.events.publish('training.updated', { workoutId: updated.id, userId: user.id })
+    return updated
+  }
+
+  async complete(exerciseId: string, duration: number, userId?: string, exerciseTitle?: string) {
+    const user = await this.resolveUser(userId)
+    const exercise = await this.prisma.exercise.findUnique({ where: { id: exerciseId } })
+    const workout = await this.prisma.workout.create({ data: { userId: user.id, exerciseId: exercise?.id, title: exercise?.name ?? exerciseTitle?.trim() ?? BACKEND_TEXT.text035, duration, completedAt: new Date() } })
+    await this.events.publish('training.completed', { workoutId: workout.id, userId: user.id, duration })
+    return workout
+  }
+
+  async completeCustomTraining(id: string, duration: number | undefined, userId?: string) {
+    const user = await this.resolveUser(userId)
+    const workout = await this.prisma.workout.findFirst({ where: { id, userId: user.id, exerciseId: null, completedAt: null } })
+    if (!workout) throw new NotFoundException(BACKEND_TEXT.text034)
+    const minutes = typeof duration === 'number' && Number.isFinite(duration) && duration > 0 ? Math.round(duration) : 0
+    const updated = await this.prisma.workout.update({ where: { id: workout.id }, data: { completedAt: new Date(), duration: minutes } })
+    await this.events.publish('training.completed', { workoutId: updated.id, userId: user.id, duration: minutes })
+    return updated
+  }
+
+  async progress(userId?: string) {
+    const user = await this.resolveUser(userId)
+    const workouts = await this.prisma.workout.findMany({ where: { userId: user.id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' } })
+    return { completed: workouts.length, totalMinutes: workouts.reduce((sum, workout) => sum + workout.duration, 0), workouts }
+  }
+
+  async messages(userId?: string) {
+    const user = await this.resolveUser(userId)
+    return this.prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } })
+  }
+
+  async sendMessage(content: string, userId?: string) {
+    const prompt = content.trim()
+    if (!prompt) throw new ConflictException(BACKEND_TEXT.text036)
+    if (prompt.length > 4000) throw new ConflictException(BACKEND_TEXT.text037)
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) throw new ServiceUnavailableException(BACKEND_TEXT.text038)
+    const user = await this.resolveUser(userId)
+    const previous = await this.prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 18 })
+    const history = [...previous.reverse(), { role: 'user', content: prompt }]
+      .filter((message) => message.role === 'user' || message.role === 'assistant')
+      .map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] }))
+
+    let reply: string
+    try {
+      const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL
+      const response = await fetch(`${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: BACKEND_TEXT.text039 }] },
+          contents: history,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
+        }),
+        signal: AbortSignal.timeout(30000),
+      })
+      if (!response.ok) {
+        const status = response.status
+        if (status === 429) throw new ServiceUnavailableException(BACKEND_TEXT.text040)
+        if (status === 400 || status === 403) throw new ServiceUnavailableException(BACKEND_TEXT.text041)
+        throw new ServiceUnavailableException(BACKEND_TEXT.text042)
+      }
+      const data = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+      reply = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
+      if (!reply) throw new ServiceUnavailableException(BACKEND_TEXT.text043)
+    } catch (error) {
+      if (error instanceof ServiceUnavailableException) throw error
+      throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+    }
+
+    await this.prisma.chatMessage.create({ data: { userId: user.id, role: 'user', content: prompt } })
+    await this.events.publish('chat.message.created', { userId: user.id })
+    return this.prisma.chatMessage.create({ data: { userId: user.id, role: 'assistant', content: reply } })
+  }
+
+  async listFeed(guestId: string, userId?: string) {
+    const posts = await this.prisma.feedPost.findMany({
+      include: { user: { select: { id: true, fullName: true } }, reactions: true },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+    return posts.map(({ user, reactions, ...post }) => {
+      const reactionCounts: Record<string, number> = {}
+      for (const item of reactions) reactionCounts[item.reaction] = (reactionCounts[item.reaction] ?? 0) + 1
+      const own = reactions.find((item) => userId ? item.userId === userId : item.guestId === guestId)
+      return { ...post, author: user, reactionCounts, myReaction: own?.reaction ?? null }
+    })
+  }
+
+  async createFeedPost(userId: string, content: string, file?: { mimetype: string; buffer: Buffer }) {
+    const message = content.trim()
+    if (!message && !file) throw new BadRequestException(BACKEND_TEXT.text045)
+    if (message.length > 3000) throw new BadRequestException(BACKEND_TEXT.text046)
+
+    let mediaUrl: string | undefined
+    let mediaType: string | undefined
+    if (file) {
+      const extension = FEED_MEDIA_TYPES[file.mimetype]
+      if (!extension) throw new BadRequestException(BACKEND_TEXT.text047)
+      const uploadDirectory = join(process.cwd(), 'uploads')
+      await mkdir(uploadDirectory, { recursive: true })
+      const filename = `${randomUUID()}.${extension}`
+      await writeFile(join(uploadDirectory, filename), file.buffer, { flag: 'wx' })
+      mediaUrl = `/uploads/${filename}`
+      mediaType = file.mimetype.startsWith('image/') ? 'image' : 'video'
+    }
+
+    const post = await this.prisma.feedPost.create({
+      data: { userId, content: message, mediaUrl, mediaType },
+      include: { user: { select: { id: true, fullName: true } } },
+    })
+    await this.events.publish('feed.post.created', { postId: post.id, userId })
+    this.feedGateway.broadcast('post', post.id)
+    return { ...post, reactionCounts: {}, myReaction: null }
+  }
+
+  async reactToFeedPost(postId: string, reaction: string, guestId: string, userId?: string) {
+    if (!FEED_REACTIONS.has(reaction)) throw new BadRequestException(BACKEND_TEXT.text048)
+    if (!userId && !/^[a-zA-Z0-9-]{8,80}$/.test(guestId)) throw new BadRequestException(BACKEND_TEXT.text049)
+    const post = await this.prisma.feedPost.findUnique({ where: { id: postId }, select: { id: true } })
+    if (!post) throw new NotFoundException(BACKEND_TEXT.text050)
+
+    const actor = userId ? { userId } : { guestId }
+    const existing = await this.prisma.feedReaction.findFirst({ where: { postId, ...actor } })
+    if (existing?.reaction === reaction) {
+      await this.prisma.feedReaction.delete({ where: { id: existing.id } })
+      await this.events.publish('feed.reaction.removed', { postId, userId, guestId: userId ? undefined : guestId })
+      this.feedGateway.broadcast('reaction', postId)
+      return { postId, reaction: null }
+    }
+    const saved = existing
+      ? await this.prisma.feedReaction.update({ where: { id: existing.id }, data: { reaction } })
+      : await this.prisma.feedReaction.create({ data: { postId, ...actor, reaction } })
+    await this.events.publish('feed.reaction.created', { postId, userId, guestId: userId ? undefined : guestId, reaction })
+    this.feedGateway.broadcast('reaction', postId)
+    return { postId, reaction: saved.reaction }
+  }
+
+  async checkout(plan: string) { return { checkoutUrl: `/premium?plan=${encodeURIComponent(plan)}` } }
+
+  private async resolveUser(userId?: string) {
+    const user = userId ? await this.prisma.user.findUnique({ where: { id: userId } }) : DEMO_USER_ID ? await this.prisma.user.findUnique({ where: { id: DEMO_USER_ID } }) : await this.prisma.user.findFirst()
+    if (!user) throw new NotFoundException(BACKEND_TEXT.text051)
+    return user
+  }
+
+  private profileData(data: Record<string, unknown>): Prisma.UserUpdateInput {
+    const update: Prisma.UserUpdateInput = {}
+    if (typeof data.fullName === 'string') update.fullName = data.fullName.trim()
+    if (typeof data.email === 'string') update.email = data.email.trim().toLowerCase()
+    if (typeof data.gender === 'string') update.gender = data.gender.trim()
+    if (typeof data.avatarUrl === 'string') update.avatarUrl = data.avatarUrl.trim() || null
+    if (typeof data.height === 'number' && Number.isFinite(data.height)) update.height = data.height
+    if (typeof data.weight === 'number' && Number.isFinite(data.weight)) update.weight = data.weight
+    if (typeof data.age === 'number' && Number.isInteger(data.age)) update.age = data.age
+    if (data.level === 'beginner' || data.level === 'prepared' || data.level === 'pro') update.level = data.level
+    return update
+  }
+
+  private toProfile(user: { id: string; fullName: string; email: string | null; gender: string; avatarUrl: string | null; height: number; weight: number; age: number; level: string }) {
+    const { id, fullName, email, gender, avatarUrl, height, weight, age, level } = user
+    return { id, fullName, email: email ?? '', gender, avatarUrl: avatarUrl ?? null, height, weight, age, level }
+  }
+}

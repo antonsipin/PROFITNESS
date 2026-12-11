@@ -1,0 +1,18 @@
+.button {
+  width: 100%;
+  min-height: 54px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  background: #e31b23;
+  color: white;
+  font: 700 13px 'Manrope';
+  letter-spacing: .5px;
+  box-shadow: 0 8px 18px rgba(227, 27, 35, .22);
+
+  svg { width: 18px; }
+  &:active { transform: scale(.985); }
+}

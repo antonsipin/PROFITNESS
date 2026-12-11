@@ -1,0 +1,121 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TrainingLevel {
+  beginner
+  prepared
+  pro
+}
+
+model User {
+  id        String        @id @default(cuid())
+  fullName  String
+  email     String?       @unique
+  username  String?       @unique
+  phone     String?       @unique
+  password  String
+  gender    String        @default("")
+  avatarUrl String?
+  height    Float         @default(0)
+  weight    Float         @default(0)
+  age       Int           @default(0)
+  level     TrainingLevel @default(prepared)
+  createdAt DateTime      @default(now())
+  trainingDay Int           @default(1)
+  workouts  Workout[]
+  messages  ChatMessage[]
+  feedPosts FeedPost[]
+  feedReactions FeedReaction[]
+  oauthAccounts OAuthAccount[]
+  passwordResetTokens PasswordResetToken[]
+}
+
+model Exercise {
+  id          String   @id @default(cuid())
+  name        String
+  muscleGroup String
+  duration    Int
+  calories    Int
+  image       String?
+  workouts    Workout[]
+}
+
+model Workout {
+  id          String   @id @default(cuid())
+  userId      String
+  exerciseId  String?
+  title       String
+  content     String   @default("")
+  duration    Int      @default(0)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise    Exercise? @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model FeedPost {
+  id        String         @id @default(cuid())
+  userId    String
+  content   String         @default("")
+  mediaUrl  String?
+  mediaType String?
+  createdAt DateTime       @default(now())
+  user      User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions FeedReaction[]
+
+  @@index([createdAt])
+}
+
+model FeedReaction {
+  id        String    @id @default(cuid())
+  postId    String
+  userId    String?
+  guestId   String?
+  reaction  String
+  createdAt DateTime  @default(now())
+  post      FeedPost  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@unique([postId, guestId])
+  @@index([postId])
+}
+
+model OAuthAccount {
+  id         String   @id @default(cuid())
+  provider   String
+  providerId String
+  userId     String
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}

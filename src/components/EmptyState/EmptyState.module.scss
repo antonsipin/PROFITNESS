@@ -1,0 +1,15 @@
+:global(.zone-selector) .emptyState {
+  min-height: 230px;
+  padding: 28px 18px;
+  border: 1px solid #303036;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+
+  > svg { width: 34px; height: 34px; color: #e31b23; }
+  p { max-width: 260px; margin: 13px 0 18px; color: #c5c5c9; font-size: 11px; line-height: 1.5; }
+  :global(.primary-button) { width: 100%; }
+}
