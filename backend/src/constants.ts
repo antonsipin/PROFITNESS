@@ -3,7 +3,6 @@ import { BACKEND_TEXT } from './text.constants'
 
 export const DEMO_USER_ID = process.env.DEMO_USER_ID
 
-export const FEED_REACTIONS = new Set(['❤️', '🔥', '👏', '💪', '😂'])
 export const FEED_MEDIA_TYPES: Record<string, string> = {
   'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
   'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov',

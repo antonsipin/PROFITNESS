@@ -61,8 +61,12 @@ export function ChatWidget({ onLogin }: { onLogin: () => void }) {
   const history = useChatHistory(open && authenticated)
   const sendMessage = useSendMessage()
   useEffect(() => {
+    if (!authenticated) {
+      setMessages([{ who: 'ai', text: FRONT_TEXT.text146 }])
+      return
+    }
     if (history.data) setMessages(history.data.map((message) => ({ who: message.role === 'assistant' ? 'ai' : 'user', text: message.content })))
-  }, [history.data])
+  }, [authenticated, history.data])
   const send = async () => {
     if (!text.trim()) return
     if (!authenticated) { onLogin(); return }

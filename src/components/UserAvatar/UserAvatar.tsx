@@ -10,7 +10,7 @@ import type { UserProfile } from '../../Types'
 import { ArrowLeft, ChevronRight, Dumbbell, LockKeyhole, Menu, Zap } from 'lucide-react'
 import './UserAvatar.module.scss'
 
-export function UserAvatar({ user, size, className = '' }: { user: UserProfile | null | undefined; size?: 'small' | 'large'; className?: string }) {
+export function UserAvatar({ user, size, className = '' }: { user: Pick<UserProfile, 'fullName' | 'avatarUrl'> | null | undefined; size?: 'small' | 'large'; className?: string }) {
   const [imageFailed, setImageFailed] = useState(false)
   useEffect(() => setImageFailed(false), [user?.avatarUrl])
   const initials = user?.fullName?.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'PF'

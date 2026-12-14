@@ -1,7 +1,7 @@
 export type TrainingLevel = 'beginner' | 'prepared' | 'pro'
 export type Screen = 'home' | 'profile' | 'level' | 'training' | 'exercises' | 'workout' | 'create' | 'premium' | 'progress' | 'feed' | 'login'
 export type Group = 'Все тело' | 'Грудь' | 'Спина' | 'Ноги' | 'Руки' | 'Пресс' | 'Плечи' | 'Предплечья' | 'Икры' | 'Шея' | 'Кардио'
-export type FeedReaction = '❤️' | '🔥' | '👏' | '💪' | '😂'
+export type FeedReaction = string
 
 export interface UserProfile {
   id: string; fullName: string; email: string; gender: string; avatarUrl: string | null
@@ -28,7 +28,7 @@ export interface ProgressSummary {
 export interface CustomTraining { id: string; title: string; content: string; createdAt: string }
 export interface FeedPost {
   id: string; content: string; mediaUrl: string | null; mediaType: 'image' | 'video' | null
-  createdAt: string; author: { id: string; fullName: string }; reactionCounts: Record<string, number>
+  createdAt: string; author: { id: string; fullName: string; avatarUrl: string | null }; reactionCounts: Record<string, number>
   myReaction: FeedReaction | null
 }
 export interface ApiHealth { status: string; services: { api: string } }

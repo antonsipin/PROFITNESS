@@ -12,7 +12,7 @@ import { RedisService } from '../infrastructure/redis.service'
 import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+ import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -401,7 +401,7 @@ export class AppService {
 
   async listFeed(guestId: string, userId?: string) {
     const posts = await this.prisma.feedPost.findMany({
-      include: { user: { select: { id: true, fullName: true } }, reactions: true },
+      include: { user: { select: { id: true, fullName: true, avatarUrl: true } }, reactions: true },
       orderBy: { createdAt: 'desc' },
       take: 100,
     })
@@ -433,7 +433,7 @@ export class AppService {
 
     const post = await this.prisma.feedPost.create({
       data: { userId, content: message, mediaUrl, mediaType },
-      include: { user: { select: { id: true, fullName: true } } },
+      include: { user: { select: { id: true, fullName: true, avatarUrl: true } } },
     })
     await this.events.publish('feed.post.created', { postId: post.id, userId })
     this.feedGateway.broadcast('post', post.id)
@@ -441,7 +441,7 @@ export class AppService {
   }
 
   async reactToFeedPost(postId: string, reaction: string, guestId: string, userId?: string) {
-    if (!FEED_REACTIONS.has(reaction)) throw new BadRequestException(BACKEND_TEXT.text048)
+    if (reaction.length > 32 || !/[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u.test(reaction)) throw new BadRequestException(BACKEND_TEXT.text048)
     if (!userId && !/^[a-zA-Z0-9-]{8,80}$/.test(guestId)) throw new BadRequestException(BACKEND_TEXT.text049)
     const post = await this.prisma.feedPost.findUnique({ where: { id: postId }, select: { id: true } })
     if (!post) throw new NotFoundException(BACKEND_TEXT.text050)
