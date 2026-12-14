@@ -472,6 +472,7 @@ $border: #e8e8e8;
 .restricted-overlay { position: absolute; z-index: 4; inset: 14px; min-height: 210px; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px solid rgba(227,27,35,.16); border-radius: 12px; background: rgba(255,255,255,.42); box-shadow: 0 12px 35px rgba(0,0,0,.06); text-align: center; > svg { width: 28px; height: 28px; color: $red; } > strong { color: $black; font: 600 17px 'Oswald'; } .primary-button { width: min(100%, 300px); } }
 .zone-selector .restricted-overlay { inset: 16px; background: rgba(15,15,17,.42); > strong { color: white; } }
 .login-visual { position: relative; .auth-menu-button { position: absolute; top: max(14px, env(safe-area-inset-top)); left: 12px; width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(0,0,0,.28); color: white; svg { width: 21px; } } }
+.login-screen .login-visual > .brand { margin-left: 50px; }
 .login-screen .login-form { padding-bottom: 90px; }
 .login-screen .socials button { min-width: 0; padding: 0 3px; font-size: 10px; white-space: nowrap; }
 .login-screen .login-form > small { font-size: 12px; line-height: 1.6; }
@@ -480,3 +481,4 @@ $border: #e8e8e8;
 .login-screen .login-form > label input { font-size: 13px; }
 .login-screen .login-form .divider { font-size: 11px; }
 .login-screen .login-form > .primary-button + small { margin-top: 14px; font-size: 14px; }
+.login-screen .login-form > h2 + label { margin-top: 14px; }
