@@ -11,13 +11,13 @@ import { FRONT_TEXT, PLAN_SECTION_HEADER_PATTERN } from '../../../text.constants
 
 import { FRONT_ERRORS } from '../../../errors'
 
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueries, useQueryClient } from '@tanstack/react-query'
 
 import { api, trainingApi } from '../../../api/client'
 
-import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
+import { queryKeys, useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
 
-import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
+import { HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, MUSCLE_GROUP_NAMES, TRAINING_LEVELS } from '../../../constants'
 
 import type { Group } from '../../../Types'
 
@@ -30,13 +30,29 @@ import './ExercisesScreen.module.scss'
 
 
 export function ExercisesScreen({ group, level, onMenu, back, start, authenticated, userId }: { group: Group; level: TrainingLevel; onMenu: () => void; back: () => void; start: (exercise: Exercise) => void; authenticated: boolean; userId?: string }) {
-  const { data: apiExercises = [], isLoading, isError } = useExercises(group)
+  const { data: apiExercises = [], isLoading: baseIsLoading, isError: baseIsError } = useExercises(group)
+  const isWholeBody = group === MUSCLE_GROUP_NAMES.wholeBody
+  const otherGroups = MUSCLE_GROUPS.filter((item) => item.name !== MUSCLE_GROUP_NAMES.wholeBody)
+  const groupExerciseQueries = useQueries({
+    queries: otherGroups.map(({ name }) => ({
+      queryKey: queryKeys.exercises(name),
+      queryFn: () => trainingApi.listExercises(name),
+      enabled: isWholeBody,
+      staleTime: 5 * 60 * 1000,
+    })),
+  })
   const { data: trainingDay } = useTrainingDay(authenticated, userId)
   const durationMinutes = LEVEL_DURATIONS[level] / 60
   const calories = durationMinutes * 6
   const usesExerciseDb = group !== FRONT_TEXT.text165
-  const approvedNames = new Set(APPROVED_EXERCISE_NAMES[group] ?? [])
-  const displayedExercises = usesExerciseDb ? apiExercises : apiExercises.filter((item) => approvedNames.has(item.name))
+  const isLoading = baseIsLoading || (isWholeBody && groupExerciseQueries.some((query) => query.isLoading))
+  const isError = isWholeBody
+    ? baseIsError && groupExerciseQueries.every((query) => query.isError)
+    : baseIsError
+  const allExercises = isWholeBody ? [...apiExercises, ...groupExerciseQueries.flatMap((query) => query.data ?? [])] : apiExercises
+  const displayedExercises = isWholeBody
+    ? [...new Map(allExercises.map((item) => [item.name.trim().toLocaleLowerCase(), item])).values()]
+    : usesExerciseDb ? apiExercises : []
   const totalDurationMinutes = displayedExercises.length * durationMinutes
   const totalCalories = displayedExercises.length * calories
   return <><AppHeader title={group.toUpperCase()} onMenu={onMenu} onBack={back} /><HeroStrip eyebrow={FRONT_TEXT.text166} title={FRONT_TEXT.text167} /><main className="page-content exercise-program">

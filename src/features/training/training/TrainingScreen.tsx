@@ -18,7 +18,7 @@ import { api, trainingApi } from '../../../api/client'
 
 import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
 
-import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
+import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_CARD_IMAGE, TRAINING_LEVELS } from '../../../constants'
 
 import type { Group } from '../../../Types'
 
@@ -75,6 +75,12 @@ export function TrainingScreen({ onMenu, onBack, select, level, onLevelChange, a
   return <><AppHeader title={FRONT_TEXT.text162} onMenu={onMenu} onBack={onBack} /><HeroStrip eyebrow={FRONT_TEXT.text163} title={FRONT_TEXT.text164} /><main className={`page-content zone-selector ${authenticated ? '' : 'restricted-screen'}`}>
     <div className={authenticated ? '' : 'restricted-content'}>{showMyTrainings ? <MyTrainingsSection authenticated={authenticated} onLogin={onLogin} onCreate={onCreate} onBack={() => setShowMyTrainings(false)} onEdit={onEdit} onStartExercise={onStartExercise} /> : <><div className="level-pills">{TRAINING_LEVELS.map((item) => <button key={item.value} className={level === item.value ? 'active' : ''} onClick={() => onLevelChange(item.value)}>{item.label}</button>)}</div>
       <h3>{FRONT_TEXT.text043}</h3>
-      <div className="workout-grid">{MUSCLE_GROUPS.map((group, i) => <button key={group.name} onClick={() => select(group.name)}><div className="muscle-visual" style={{ backgroundImage: `linear-gradient(180deg, transparent 30%, rgba(10,10,12,.85)), url(${HERO_IMAGE})`, backgroundPosition: `${55 + (i % 3) * 12}% center` }}><Dumbbell /></div><strong>{group.name}</strong><small>{group.meta}</small><ChevronRight /></button>)}<button key="my-trainings" className="my-training-tile" onClick={() => setShowMyTrainings(true)}><div className="muscle-visual" style={{ backgroundImage: `linear-gradient(180deg, transparent 30%, rgba(10,10,12,.85)), url(${HERO_IMAGE})`, backgroundPosition: 'center' }}><Dumbbell /></div><strong>{FRONT_TEXT.text044}</strong><small>{FRONT_TEXT.text045}</small><ChevronRight /></button></div></>}</div>{!authenticated && <RestrictedOverlay onLogin={onLogin} />}
+       <div className="workout-grid">{MUSCLE_GROUPS.map((group) => {
+         const isWholeBody = group.name === TRAINING_CARD_IMAGE.wholeBodyGroup
+         const isCardio = group.name === TRAINING_CARD_IMAGE.cardioGroup
+         const focus = isWholeBody || isCardio ? TRAINING_CARD_IMAGE.centeredPosition : TRAINING_CARD_IMAGE.focus[group.name]
+         const photoSize = isWholeBody ? TRAINING_CARD_IMAGE.wholeBodySize : isCardio ? TRAINING_CARD_IMAGE.cardioSize : TRAINING_CARD_IMAGE.focusedSize
+         return <button key={group.name} onClick={() => select(group.name)}><div className="muscle-visual" style={{ backgroundImage: `${TRAINING_CARD_IMAGE.overlay}, url(${HERO_IMAGE})`, backgroundSize: `${TRAINING_CARD_IMAGE.backgroundSize}, ${photoSize}`, backgroundRepeat: TRAINING_CARD_IMAGE.backgroundRepeat, backgroundColor: TRAINING_CARD_IMAGE.backgroundColor, backgroundPosition: `${TRAINING_CARD_IMAGE.centeredPosition}, ${focus}` }}><Dumbbell /></div><strong>{group.name}</strong><small>{group.meta}</small><ChevronRight /></button>
+       })}<button key="my-trainings" className="my-training-tile" onClick={() => setShowMyTrainings(true)}><div className="muscle-visual" style={{ backgroundImage: `linear-gradient(180deg, transparent 30%, rgba(10,10,12,.85)), url(${HERO_IMAGE})`, backgroundPosition: 'center' }}><Dumbbell /></div><strong>{FRONT_TEXT.text044}</strong><small>{FRONT_TEXT.text045}</small><ChevronRight /></button></div></>}</div>{!authenticated && <RestrictedOverlay onLogin={onLogin} />}
   </main></>
 }

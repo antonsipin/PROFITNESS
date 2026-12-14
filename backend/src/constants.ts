@@ -78,11 +78,14 @@ export const OAUTH_ENDPOINTS: Record<OAuthProvider, { authorize: string; token: 
   yandex: { authorize: process.env.YANDEX_OAUTH_AUTHORIZE_URL!, token: process.env.YANDEX_OAUTH_TOKEN_URL!, profile: process.env.YANDEX_OAUTH_PROFILE_URL! },
   vk: { authorize: process.env.VK_OAUTH_AUTHORIZE_URL!, token: process.env.VK_OAUTH_TOKEN_URL!, profile: process.env.VK_OAUTH_PROFILE_URL! },
 }
-export const DEFAULT_JWT_SECRET = 'development-only-change-this-secret'
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000
-export const PASSWORD_HASH_ROUNDS = 12
-export const AUTH_TOKEN_TTL = { access: '15m', refresh: '30d', oauthState: '10m' } as const
+export const GEMINI_MODEL = process.env.GEMINI_MODEL!
+export const PASSWORD_RESET_TOKEN_TTL_MS = Number(process.env.PASSWORD_RESET_TOKEN_TTL_MS)
+export const PASSWORD_HASH_ROUNDS = Number(process.env.PASSWORD_HASH_ROUNDS)
+export const AUTH_TOKEN_TTL = {
+  access: process.env.ACCESS_TOKEN_TTL ?? '2h',
+  refresh: process.env.REFRESH_TOKEN_TTL ?? '30d',
+  oauthState: process.env.OAUTH_STATE_TOKEN_TTL ?? '10m',
+} as const
 export const OAUTH_PROVIDER_CONFIG_KEYS: Record<OAuthProvider, { clientId: string; clientSecret: string }> = {
   google: { clientId: 'GOOGLE_CLIENT_ID', clientSecret: 'GOOGLE_CLIENT_SECRET' },
   yandex: { clientId: 'YANDEX_CLIENT_ID', clientSecret: 'YANDEX_CLIENT_SECRET' },

@@ -18,10 +18,9 @@ import { WgerService } from './services/exercises/wger.service'
 import { OptionalAuthGuard } from './guards/optional-auth.guard'
 import { FeedGateway } from './gateways/feed.gateway'
 import { OAuthService } from './services/auth/oauth.service'
-import { DEFAULT_JWT_SECRET } from './constants'
 
 @Module({
-  imports: [JwtModule.register({ secret: process.env.JWT_SECRET ?? DEFAULT_JWT_SECRET })],
+  imports: [JwtModule.register({ secret: process.env.JWT_SECRET! })],
   controllers: [HealthController, AuthController, ProfileController, ExercisesController, TrainingsController, ProgressController, ChatController, FeedController, SubscriptionController],
   providers: [AppService, PrismaService, RedisService, EventsService, AuthGuard, OptionalAuthGuard, FeedGateway, OAuthService, WgerService],
 })

@@ -12,7 +12,7 @@ import { RedisService } from '../infrastructure/redis.service'
 import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEFAULT_GEMINI_MODEL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -235,7 +235,7 @@ export class AppService {
       const source = indexes.map((index) => ({ name: items[index].name, instructions: items[index].instructions }))
       let response: Response
       try {
-        const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL
+        const model = GEMINI_MODEL
         const requestUrl = `${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`
         const requestOptions: RequestInit = {
           method: 'POST',
@@ -369,7 +369,7 @@ export class AppService {
 
     let reply: string
     try {
-      const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL
+      const model = GEMINI_MODEL
       const response = await fetch(`${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
