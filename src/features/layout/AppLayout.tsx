@@ -30,11 +30,11 @@ export function BottomTabs({ active, navigate, authenticated }: { active: Screen
 export function SidePanel({ open, close, navigate, logout, authenticated, user }: { open: boolean; close: () => void; navigate: (screen: Screen) => void; logout: () => void; authenticated: boolean; user: UserProfile | null }) {
   const profile = useProfile(open && authenticated)
   const currentUser = profile.data ?? user
-  const name = currentUser?.fullName ?? (!authenticated ? FRONT_TEXT.text134 : profile.isLoading ? FRONT_TEXT.text139 : FRONT_ERRORS.profileUnavailable)
+  const name = currentUser?.fullName ?? (!authenticated ? FRONT_TEXT.text140 : profile.isLoading ? FRONT_TEXT.text139 : FRONT_ERRORS.profileUnavailable)
   const levels = TRAINING_LEVEL_NAMES
-  const level = currentUser ? levels[currentUser.level] ?? currentUser.level : authenticated ? '' : FRONT_TEXT.text140
+  const level = currentUser ? levels[currentUser.level] ?? currentUser.level : ''
   const items: { label: string; screen: Screen; icon: ReactNode }[] = [
-    { label: authenticated ? FRONT_TEXT.text141 : FRONT_TEXT.text134, screen: 'profile', icon: <CircleUserRound /> },
+    ...(authenticated ? [{ label: FRONT_TEXT.text141, screen: 'profile' as Screen, icon: <CircleUserRound /> }] : []),
     { label: FRONT_TEXT.text142, screen: 'level', icon: <Trophy /> },
     { label: FRONT_TEXT.text022, screen: 'training', icon: <Dumbbell /> },
     { label: FRONT_TEXT.text025, screen: 'create', icon: <PencilLine /> },
@@ -44,9 +44,9 @@ export function SidePanel({ open, close, navigate, logout, authenticated, user }
     <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={close} />
     <aside className={`side-panel ${open ? 'open' : ''}`}>
       <div className="drawer-top"><div className="brand"><Dumbbell size={18} /><span>{FRONT_TEXT.text001}</span></div><IconButton label={FRONT_TEXT.text144} onClick={close}><X /></IconButton></div>
-      <button type="button" className={`drawer-profile ${authenticated ? '' : 'auth-link'}`} onClick={() => { if (!authenticated) { navigate('login'); close() } }}><UserAvatar user={currentUser} /><div><strong>{name}</strong><span>{level}</span></div>{!authenticated && <ChevronRight />}</button>
+      <button type="button" className={`drawer-profile ${authenticated ? '' : 'auth-link'}`} onClick={() => { if (!authenticated) { navigate('login'); close() } }}><UserAvatar user={currentUser} /><div><strong>{name}</strong>{authenticated && <span>{level}</span>}</div>{!authenticated && <ChevronRight />}</button>
       <nav>{items.map((item) => <button key={item.label} onClick={() => { navigate(!authenticated && item.screen === 'profile' ? 'login' : item.screen); close() }}>{item.icon}<span>{item.label}</span><ChevronRight /></button>)}</nav>
-      <button className="logout" onClick={authenticated ? logout : () => { navigate('login'); close() }}>{authenticated ? <LogOut /> : <UserRound />}<span>{authenticated ? FRONT_TEXT.text145 : FRONT_TEXT.text134}</span></button>
+      {authenticated && <button className="logout" onClick={logout}><LogOut /><span>{FRONT_TEXT.text145}</span></button>}
     </aside>
   </>
 }
