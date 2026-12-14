@@ -72,7 +72,6 @@ export const DEFAULT_API_PORT = 3000
 export const DEFAULT_CLIENT_APP_URL = process.env.CLIENT_APP_URL!
 export const DEFAULT_API_PUBLIC_URL = process.env.API_PUBLIC_URL!
 export const EXERCISE_DB_API_URL = process.env.EXERCISE_DB_API_URL!
-export const TRANSLATE_API_URL = process.env.TRANSLATE_API_URL!
 export const GEMINI_API_URL = process.env.GEMINI_API_URL!
 export const OAUTH_ENDPOINTS: Record<OAuthProvider, { authorize: string; token: string; profile: string }> = {
   google: { authorize: process.env.GOOGLE_OAUTH_AUTHORIZE_URL!, token: process.env.GOOGLE_OAUTH_TOKEN_URL!, profile: process.env.GOOGLE_OAUTH_PROFILE_URL! },

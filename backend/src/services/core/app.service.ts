@@ -12,7 +12,7 @@ import { RedisService } from '../infrastructure/redis.service'
 import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEFAULT_GEMINI_MODEL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES, TRANSLATE_API_URL } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEFAULT_GEMINI_MODEL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, FEED_REACTIONS, GEMINI_API_URL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -217,6 +217,8 @@ export class AppService {
   }
 
   private async translateExerciseDbItems<T extends { name: string; instructions: string[] }>(items: T[]): Promise<T[]> {
+    const apiKey = process.env.GEMINI_API_KEY
+    if (!apiKey) throw new ServiceUnavailableException(BACKEND_TEXT.text026)
     const translated = items.map((item) => ({ ...item, name: '', instructions: [] as string[] }))
     const batches: number[][] = []
     let batch: number[] = []
@@ -230,28 +232,53 @@ export class AppService {
     if (batch.length) batches.push(batch)
 
     const translateBatch = async (indexes: number[]) => {
-      const fields: Array<{ token: string; text: string }> = []
-      for (const index of indexes) {
-        fields.push({ token: `@@NAME_${index}@@`, text: items[index].name })
-        items[index].instructions.forEach((text, line) => fields.push({ token: `@@INSTRUCTION_${index}_${line}@@`, text }))
+      const source = indexes.map((index) => ({ name: items[index].name, instructions: items[index].instructions }))
+      let response: Response
+      try {
+        const model = process.env.GEMINI_MODEL ?? DEFAULT_GEMINI_MODEL
+        const requestUrl = `${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`
+        const requestOptions: RequestInit = {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: 'Ты переводчик фитнес-упражнений с английского на русский. Переводи названия кратко и естественно. Инструкции переводи точно, сохраняя нумерацию, смысл и порядок шагов. Не добавляй советов или текста от себя. Верни только JSON по заданной структуре.' }] },
+            contents: [{ role: 'user', parts: [{ text: `Переведи элементы массива на русский. Сохрани количество элементов, порядок и структуру. Ответ строго в формате JSON: {"items":[{"name":"...","instructions":["..."]}]}\n${JSON.stringify(source)}` }] }],
+            generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
+          }),
+          signal: AbortSignal.timeout(45000),
+        }
+        response = await fetch(requestUrl, requestOptions)
+        for (let attempt = 1; !response.ok && [429, 500, 502, 503, 504].includes(response.status) && attempt < 3; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
+          response = await fetch(requestUrl, requestOptions)
+        }
+      } catch (error) {
+        console.warn('[exercises] Gemini translation request failed', error instanceof Error ? error.message : 'unknown error')
+        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
       }
-      const params = new URLSearchParams({ client: 'gtx', sl: 'en', tl: 'ru', dt: 't', q: fields.map(({ token, text }) => `${token} ${text}`).join('\n') })
-      let response = await fetch(`${TRANSLATE_API_URL}?${params}`, { signal: AbortSignal.timeout(20000) })
-      if (!response.ok && response.status >= 500) {
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        response = await fetch(`${TRANSLATE_API_URL}?${params}`, { signal: AbortSignal.timeout(20000) })
+      if (!response.ok) {
+        console.warn('[exercises] Gemini translation rejected request', response.status, (await response.text()).slice(0, 300))
+        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
       }
-      if (!response.ok) throw new ServiceUnavailableException(BACKEND_TEXT.text026)
-      const payload = await response.json() as [Array<[string]>]
-      const text = payload[0]?.map((segment) => segment[0] ?? '').join('') ?? ''
-      const values = new Map<string, string>()
-      const parts = text.split(/@@([A-Z]+_\d+(?:_\d+)?)@@/g)
-      for (let part = 1; part < parts.length; part += 2) values.set(parts[part], parts[part + 1]?.trim() ?? '')
-      for (const index of indexes) {
-        const name = values.get(`NAME_${index}`)
+      const payload = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+      const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
+      let result: { items?: { name?: string; instructions?: string[] }[] }
+      try {
+        result = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
+      } catch {
+        console.warn('[exercises] Gemini returned invalid translation JSON')
+        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+      }
+      if (!Array.isArray(result.items) || result.items.length !== indexes.length) {
+        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+      }
+      for (const [batchIndex, index] of indexes.entries()) {
+        const name = result.items[batchIndex]?.name?.trim()
+        const instructions = result.items[batchIndex]?.instructions
         if (!name) throw new ServiceUnavailableException(BACKEND_TEXT.text027)
-        const instructions = items[index].instructions.map((_, line) => values.get(`INSTRUCTION_${index}_${line}`))
-        if (instructions.some((line) => !line)) throw new ServiceUnavailableException(BACKEND_TEXT.text028)
+        if (!Array.isArray(instructions) || instructions.length !== items[index].instructions.length || instructions.some((line) => typeof line !== 'string' || !line.trim())) {
+          throw new ServiceUnavailableException(BACKEND_TEXT.text028)
+        }
         const nameOverrides: Record<string, string> = {
           'plank power point': BACKEND_TEXT.text029,
           'cable side bend with bosu ball': BACKEND_TEXT.text030,
@@ -260,7 +287,7 @@ export class AppService {
         translated[index].name = (nameOverrides[items[index].name.toLocaleLowerCase()] ?? name)
           .replace(/\bBosu\b/gi, BACKEND_TEXT.text032)
           .replace(/\bPower Point\b/gi, BACKEND_TEXT.text033)
-        translated[index].instructions = instructions as string[]
+        translated[index].instructions = instructions.map((line) => line.trim())
       }
     }
 
