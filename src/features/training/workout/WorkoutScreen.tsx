@@ -62,7 +62,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
   }, [running, seconds])
   useEffect(() => {
     if (seconds !== 0 || !authenticated) return
-    trainingApi.complete(exercise.id, duration, exercise.name).then(() => {
+    trainingApi.complete(exercise.id, duration / 60, exercise.name).then(() => {
       setCompletion(FRONT_TEXT.text172)
       void queryClient.invalidateQueries({ queryKey: ['progress'] })
     }).catch((error) => setCompletion(error instanceof Error ? error.message : FRONT_ERRORS.saveWorkout))
@@ -81,7 +81,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
         {exercise.videoAvailable !== false && activeVideo && <div className="wger-attribution"><strong>{exercise.name}</strong><small>{FRONT_TEXT.text054}{' '}{activeVideo.author} · <a href={activeVideo.licenseUrl} target="_blank" rel="noreferrer">{activeVideo.licenseName}</a></small><a href={activeVideo.exerciseUrl} target="_blank" rel="noreferrer">{FRONT_TEXT.text055}</a></div>}
         {exercise.videoAvailable !== false && videos.isError && <p className="api-error">{FRONT_ERRORS.exerciseVideo}</p>}
          {exercise.videoAvailable !== false && videos.data?.matched && videos.data.videos.length > 1 && <div className="wger-video-list matched-videos">{videos.data.videos.map((item, index) => <button key={item.id} className={activeVideo?.id === item.id ? 'selected' : ''} onClick={() => { setActiveVideo(item); setVideoStarted(false) }}><Play size={14} /><span>{FRONT_TEXT.text057}{' '}{index + 1}</span><small>{item.duration ? FRONT_TEXT.videoDuration(Math.round(item.duration)) : FRONT_TEXT.text057}</small></button>)}</div>}
-        <main className="timer-area"><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{FRONT_TEXT.text058}{String(seconds).padStart(2, '0')}</strong>
+         <main className="timer-area"><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</strong>
           <Button onClick={() => { if (running) { setRunning(false); return } if (seconds === 0) { setSeconds(duration); setCompletion('') } setRunning(true) }}>{running ? FRONT_TEXT.text175 : seconds === 0 ? FRONT_TEXT.text176 : FRONT_TEXT.text039} {seconds === 0 ? <Check /> : running ? <Pause /> : <Play />}</Button>
           {completion && <p className={completion.includes(FRONT_TEXT.text177) ? 'api-success' : 'api-error'}>{completion}</p>}
           {seconds === 0 && !authenticated && <button className="auth-inline" onClick={onLogin}>{FRONT_TEXT.text059}</button>}

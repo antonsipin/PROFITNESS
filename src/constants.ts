@@ -16,7 +16,7 @@ export const LEVEL_CHOICES: { value: TrainingLevel; name: string; text: string }
   { value: 'pro', name: 'Профи', text: 'Готов к высоким нагрузкам' },
 ]
 
-export const LEVEL_DURATIONS: Record<TrainingLevel, number> = { beginner: 30, prepared: 45, pro: 60 }
+export const LEVEL_DURATIONS: Record<TrainingLevel, number> = { beginner: 60, prepared: 180, pro: 300 }
 
 export const MUSCLE_GROUPS: { name: Group; meta: string }[] = [
   { name: 'Все тело', meta: '3 упражнения' },
