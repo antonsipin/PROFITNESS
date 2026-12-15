@@ -1,5 +1,5 @@
 export const BACKEND_ERRORS = {
-  oauthNotConfigured: (provider: string, prefix: string) => `Авторизация ${provider} не настроена: добавьте ${prefix}_CLIENT_ID и ${prefix}_CLIENT_SECRET.`,
+  oauthNotConfigured: (provider: string, keys: string[]) => `Авторизация ${provider} не настроена: добавьте ${keys.join(' и ')}.`,
   oauthProviderRejected: (provider: string) => `${provider} не подтвердил авторизацию.`,
   oauthTokenMissingForProvider: (provider: string) => `${provider} не вернул токен.`,
   oauthProfileUnavailable: (provider: string) => `Не удалось получить профиль ${provider}.`,

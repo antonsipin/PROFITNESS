@@ -88,5 +88,5 @@ export const AUTH_TOKEN_TTL = {
 export const OAUTH_PROVIDER_CONFIG_KEYS: Record<OAuthProvider, { clientId: string; clientSecret: string }> = {
   google: { clientId: 'GOOGLE_CLIENT_ID', clientSecret: 'GOOGLE_CLIENT_SECRET' },
   yandex: { clientId: 'YANDEX_CLIENT_ID', clientSecret: 'YANDEX_CLIENT_SECRET' },
-  vk: { clientId: 'VK_CLIENT_ID', clientSecret: 'VK_CLIENT_SECRET' },
+  vk: { clientId: 'VK_CLIENT_ID', clientSecret: 'VK_SERVICE_TOKEN' },
 }

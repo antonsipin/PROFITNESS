@@ -1,7 +1,7 @@
 import { Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import * as bcrypt from 'bcryptjs'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { PrismaService } from '../infrastructure/prisma.service'
 import { AUTH_TOKEN_TTL, DEFAULT_API_PUBLIC_URL, OAUTH_ENDPOINTS, OAUTH_PROVIDER_CONFIG_KEYS, PASSWORD_HASH_ROUNDS } from '../../constants'
 import { BACKEND_ERRORS } from '../../errors'
@@ -18,59 +18,89 @@ export class OAuthService {
     const { clientId: clientIdKey, clientSecret: clientSecretKey } = OAUTH_PROVIDER_CONFIG_KEYS[provider]
     const clientId = process.env[clientIdKey]
     const clientSecret = process.env[clientSecretKey]
-    const prefix = provider.toUpperCase()
-    if (!clientId || !clientSecret) throw new ServiceUnavailableException(BACKEND_ERRORS.oauthNotConfigured(provider, prefix))
+    const missingKeys = [!clientId && clientIdKey, provider !== 'vk' && !clientSecret && clientSecretKey].filter((key): key is string => Boolean(key))
+    if (missingKeys.length) throw new ServiceUnavailableException(BACKEND_ERRORS.oauthNotConfigured(provider, missingKeys))
     const base = (process.env.API_PUBLIC_URL ?? DEFAULT_API_PUBLIC_URL).replace(/\/$/, '')
-    return { clientId, clientSecret, callbackUrl: `${base}/auth/${provider}/callback` }
+    return { clientId: clientId!, clientSecret, callbackUrl: `${base}/auth/${provider}/callback` }
   }
 
   async begin(providerName: string) {
     const provider = this.asProvider(providerName)
     const config = this.config(provider)
-    const state = await this.jwt.signAsync({ purpose: 'oauth', provider }, { expiresIn: AUTH_TOKEN_TTL.oauthState })
     const url = new URL(OAUTH_ENDPOINTS[provider].authorize)
     url.searchParams.set('client_id', config.clientId)
     url.searchParams.set('redirect_uri', config.callbackUrl)
     url.searchParams.set('response_type', 'code')
-    url.searchParams.set('state', state)
+    let state: string
+    let vkPkceCookie: string | undefined
+    if (provider === 'vk') {
+      state = randomBytes(32).toString('base64url')
+      const codeVerifier = randomBytes(32).toString('base64url')
+      const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url')
+      url.searchParams.set('state', state)
+      url.searchParams.set('code_challenge', codeChallenge)
+      url.searchParams.set('code_challenge_method', 'S256')
+      url.searchParams.set('scope', 'vkid.personal_info email')
+      url.searchParams.set('lang_id', '0')
+      vkPkceCookie = `${state}.${codeVerifier}`
+    } else {
+      state = await this.jwt.signAsync({ purpose: 'oauth', provider }, { expiresIn: AUTH_TOKEN_TTL.oauthState })
+      url.searchParams.set('state', state)
+    }
     if (provider === 'google') {
       url.searchParams.set('scope', 'openid email profile')
       url.searchParams.set('prompt', 'select_account')
     } else if (provider === 'yandex') url.searchParams.set('scope', 'login:email login:info')
-    else {
-      url.searchParams.set('scope', 'email')
-      url.searchParams.set('v', '5.199')
-    }
-    return url.toString()
+    return provider === 'vk'
+      ? { url: url.toString(), pkceCookie: vkPkceCookie!, cookiePath: new URL(config.callbackUrl).pathname, secureCookie: config.callbackUrl.startsWith('https://') }
+      : url.toString()
   }
 
-  async finish(providerName: string, code: string, state: string) {
+  async finish(providerName: string, code: string, state: string, deviceId?: string, vkPkceCookie?: string) {
     const provider = this.asProvider(providerName)
-    const payload = await this.jwt.verifyAsync<{ purpose: string; provider: OAuthProvider }>(state).catch(() => { throw new UnauthorizedException(BACKEND_ERRORS.authExpired) })
-    if (payload.purpose !== 'oauth' || payload.provider !== provider) throw new UnauthorizedException(BACKEND_ERRORS.authUnverified)
+    let codeVerifier: string | undefined
+    if (provider === 'vk') {
+      const [cookieState, verifier, ...extra] = (vkPkceCookie ?? '').split('.')
+      if (!deviceId || !cookieState || cookieState !== state || !verifier || extra.length || !/^[A-Za-z0-9_-]{43,128}$/.test(verifier)) {
+        throw new UnauthorizedException(BACKEND_ERRORS.authUnverified)
+      }
+      codeVerifier = verifier
+    } else {
+      const payload = await this.jwt.verifyAsync<{ purpose: string; provider: OAuthProvider }>(state).catch(() => { throw new UnauthorizedException(BACKEND_ERRORS.authExpired) })
+      if (payload.purpose !== 'oauth' || payload.provider !== provider) throw new UnauthorizedException(BACKEND_ERRORS.authUnverified)
+    }
     const config = this.config(provider)
-    const values = new URLSearchParams({ client_id: config.clientId, client_secret: config.clientSecret, redirect_uri: config.callbackUrl, code })
-    if (provider !== 'vk') values.set('grant_type', 'authorization_code')
+    const values = new URLSearchParams({ client_id: config.clientId, redirect_uri: config.callbackUrl, code })
+    if (provider !== 'vk') {
+      values.set('client_secret', config.clientSecret!)
+      values.set('grant_type', 'authorization_code')
+    }
     let providerId = ''
     let email: string | undefined
     let fullName = ''
     if (provider === 'vk') {
-      const tokenUrl = new URL(OAUTH_ENDPOINTS.vk.token)
-      tokenUrl.search = values.toString()
-      const tokenResponse = await fetch(tokenUrl, { signal: AbortSignal.timeout(15000) })
+      values.set('grant_type', 'authorization_code')
+      values.set('code_verifier', codeVerifier!)
+      values.set('device_id', deviceId!)
+      values.set('state', state)
+      if (config.clientSecret) values.set('service_token', config.clientSecret)
+      const tokenResponse = await fetch(OAUTH_ENDPOINTS.vk.token, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: values, signal: AbortSignal.timeout(15000) })
       if (!tokenResponse.ok) {
         console.warn('[oauth] vk token exchange failed', tokenResponse.status, (await tokenResponse.text()).slice(0, 300))
         throw new UnauthorizedException(BACKEND_ERRORS.vkAuthFailed)
       }
-      const token = await tokenResponse.json() as { user_id?: number; email?: string; access_token?: string }
+      const token = await tokenResponse.json() as { user_id?: number; email?: string; access_token?: string; state?: string }
+      if (token.state !== state) throw new UnauthorizedException(BACKEND_ERRORS.authUnverified)
       if (!token.user_id || !token.access_token) throw new UnauthorizedException(BACKEND_ERRORS.vkProfileMissing)
       providerId = String(token.user_id)
       email = token.email?.trim().toLowerCase() || undefined
-      const infoUrl = new URL(OAUTH_ENDPOINTS.vk.profile)
-      infoUrl.search = new URLSearchParams({ user_ids: providerId, fields: 'first_name,last_name', access_token: token.access_token, v: '5.199' }).toString()
-      const infoResponse = await fetch(infoUrl, { signal: AbortSignal.timeout(15000) })
-      const info = await infoResponse.json() as { response?: { first_name?: string; last_name?: string }[] }
-      fullName = `${info.response?.[0]?.first_name ?? ''} ${info.response?.[0]?.last_name ?? ''}`.trim()
+      const infoValues = new URLSearchParams({ client_id: config.clientId, access_token: token.access_token })
+      const infoResponse = await fetch(OAUTH_ENDPOINTS.vk.profile, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: infoValues, signal: AbortSignal.timeout(15000) })
+      if (!infoResponse.ok) throw new UnauthorizedException(BACKEND_ERRORS.oauthProfileUnavailable(provider))
+      const info = await infoResponse.json() as { user?: { user_id?: string | number; first_name?: string; last_name?: string; email?: string } }
+      if (!info.user?.user_id || String(info.user.user_id) !== providerId) throw new UnauthorizedException(BACKEND_ERRORS.vkProfileMissing)
+      email = info.user.email?.trim().toLowerCase() || email
+      fullName = `${info.user.first_name ?? ''} ${info.user.last_name ?? ''}`.trim()
     } else {
       const tokenEndpoint = OAUTH_ENDPOINTS[provider].token
       const tokenResponse = await fetch(tokenEndpoint, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: values, signal: AbortSignal.timeout(15000) })
