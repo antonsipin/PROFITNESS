@@ -77,6 +77,10 @@ export const OAUTH_ENDPOINTS: Record<OAuthProvider, { authorize: string; token: 
   yandex: { authorize: process.env.YANDEX_OAUTH_AUTHORIZE_URL!, token: process.env.YANDEX_OAUTH_TOKEN_URL!, profile: process.env.YANDEX_OAUTH_PROFILE_URL! },
   vk: { authorize: process.env.VK_OAUTH_AUTHORIZE_URL!, token: process.env.VK_OAUTH_TOKEN_URL!, profile: process.env.VK_OAUTH_PROFILE_URL! },
 }
+export const OAUTH_PROFILE_AUTH_SCHEMES: Record<Exclude<OAuthProvider, 'vk'>, string> = {
+  google: process.env.GOOGLE_OAUTH_PROFILE_AUTH_SCHEME!,
+  yandex: process.env.YANDEX_OAUTH_PROFILE_AUTH_SCHEME!,
+}
 export const GEMINI_MODEL = process.env.GEMINI_MODEL!
 export const PASSWORD_RESET_TOKEN_TTL_MS = Number(process.env.PASSWORD_RESET_TOKEN_TTL_MS)
 export const PASSWORD_HASH_ROUNDS = Number(process.env.PASSWORD_HASH_ROUNDS)

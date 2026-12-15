@@ -3,7 +3,7 @@ import { JwtService } from '@nestjs/jwt'
 import * as bcrypt from 'bcryptjs'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { PrismaService } from '../infrastructure/prisma.service'
-import { AUTH_TOKEN_TTL, DEFAULT_API_PUBLIC_URL, OAUTH_ENDPOINTS, OAUTH_PROVIDER_CONFIG_KEYS, PASSWORD_HASH_ROUNDS } from '../../constants'
+import { AUTH_TOKEN_TTL, DEFAULT_API_PUBLIC_URL, OAUTH_ENDPOINTS, OAUTH_PROFILE_AUTH_SCHEMES, OAUTH_PROVIDER_CONFIG_KEYS, PASSWORD_HASH_ROUNDS } from '../../constants'
 import { BACKEND_ERRORS } from '../../errors'
 import { BACKEND_TEXT } from '../../text.constants'
 
@@ -111,7 +111,8 @@ export class OAuthService {
       const token = await tokenResponse.json() as { access_token?: string }
       if (!token.access_token) throw new UnauthorizedException(BACKEND_ERRORS.oauthTokenMissingForProvider(provider))
       const infoUrl = OAUTH_ENDPOINTS[provider].profile
-      const infoResponse = await fetch(infoUrl, { headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(15000) })
+      const authorizationScheme = OAUTH_PROFILE_AUTH_SCHEMES[provider]
+      const infoResponse = await fetch(infoUrl, { headers: { Authorization: `${authorizationScheme} ${token.access_token}` }, signal: AbortSignal.timeout(15000) })
       if (!infoResponse.ok) throw new UnauthorizedException(BACKEND_ERRORS.oauthProfileUnavailable(provider))
       if (provider === 'google') {
         const info = await infoResponse.json() as { sub?: string; email?: string; email_verified?: boolean; name?: string }
