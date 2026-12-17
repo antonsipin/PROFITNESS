@@ -130,6 +130,9 @@ export class AppService {
   async updateProfile(data: Record<string, unknown>, userId?: string) {
     const user = await this.resolveUser(userId)
     const result = await this.prisma.user.update({ where: { id: user.id }, data: this.profileData(data) })
+    if (typeof data.weight === 'number' && Number.isFinite(data.weight) && data.weight > 0) {
+      await this.prisma.weightEntry.create({ data: { userId: user.id, weight: data.weight } })
+    }
     await this.redis.set(`profile:${user.id}`, this.toProfile(result))
     return this.toProfile(result)
   }
@@ -346,8 +349,23 @@ export class AppService {
 
   async progress(userId?: string) {
     const user = await this.resolveUser(userId)
-    const workouts = await this.prisma.workout.findMany({ where: { userId: user.id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' } })
-    return { completed: workouts.length, totalMinutes: workouts.reduce((sum, workout) => sum + workout.duration, 0), workouts }
+    const workouts = await this.prisma.workout.findMany({
+      where: { userId: user.id, completedAt: { not: null } },
+      include: { exercise: { select: { calories: true } } },
+      orderBy: { completedAt: 'desc' },
+    })
+    const weightEntries = await this.prisma.weightEntry.findMany({
+      where: { userId: user.id },
+      orderBy: { recordedAt: 'asc' },
+      select: { id: true, weight: true, recordedAt: true },
+    })
+    return {
+      completed: workouts.length,
+      totalMinutes: workouts.reduce((sum, workout) => sum + workout.duration, 0),
+      currentWeight: user.weight,
+      weightEntries,
+      workouts: workouts.map(({ exercise, ...workout }) => ({ ...workout, calories: exercise?.calories ?? 0 })),
+    }
   }
 
   async messages(userId?: string) {

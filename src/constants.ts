@@ -3,6 +3,14 @@ export type { Group, Screen, TrainingLevel } from './Types'
 
 export const API_URL = import.meta.env.VITE_API_URL
 export const HERO_IMAGE = '/images/gym-hero.png'
+export const PROGRESS_PERIODS = [
+  { value: 'day', labelKey: 'progressPeriodDay' },
+  { value: 'week', labelKey: 'progressPeriodWeek' },
+  { value: 'month', labelKey: 'progressPeriodMonth' },
+  { value: 'halfYear', labelKey: 'progressPeriodHalfYear' },
+  { value: 'year', labelKey: 'progressPeriodYear' },
+] as const
+export type ProgressPeriod = typeof PROGRESS_PERIODS[number]['value']
 
 export const TRAINING_LEVELS: { value: TrainingLevel; label: string }[] = [
   { value: 'beginner', label: 'Новичок' },

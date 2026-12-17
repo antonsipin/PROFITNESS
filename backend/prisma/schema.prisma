@@ -29,6 +29,7 @@ model User {
   createdAt DateTime      @default(now())
   trainingDay Int           @default(1)
   workouts  Workout[]
+  weightEntries WeightEntry[]
   messages  ChatMessage[]
   feedPosts FeedPost[]
   feedReactions FeedReaction[]
@@ -57,6 +58,16 @@ model Workout {
   createdAt   DateTime @default(now())
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   exercise    Exercise? @relation(fields: [exerciseId], references: [id], onDelete: SetNull)
+}
+
+model WeightEntry {
+  id         String   @id @default(cuid())
+  userId     String
+  weight     Float
+  recordedAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt])
 }
 
 model ChatMessage {

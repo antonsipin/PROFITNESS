@@ -22,8 +22,9 @@ export interface ExerciseVideo {
 export interface ExerciseVideosResponse { matched: boolean; videos: ExerciseVideo[]; totalVideos: number; offset: number; nextOffset: number | null }
 export interface ChatMessage { id: string; role: 'user' | 'assistant'; content: string; createdAt: string }
 export interface ProgressSummary {
-  completed: number; totalMinutes: number
-  workouts: Array<{ id: string; title: string; duration: number; completedAt: string | null }>
+  completed: number; totalMinutes: number; currentWeight: number
+  weightEntries: Array<{ id: string; weight: number; recordedAt: string }>
+  workouts: Array<{ id: string; title: string; duration: number; calories: number; completedAt: string | null }>
 }
 export interface CustomTraining { id: string; title: string; content: string; createdAt: string }
 export interface FeedPost {
