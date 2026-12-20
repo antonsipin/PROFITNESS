@@ -13,7 +13,7 @@ import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -271,8 +271,8 @@ export class AppService {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: 'Ты переводчик фитнес-упражнений с английского на русский. Переводи названия кратко и естественно. Инструкции переводи точно, сохраняя нумерацию, смысл и порядок шагов. Не добавляй советов или текста от себя. Верни только JSON по заданной структуре.' }] },
-            contents: [{ role: 'user', parts: [{ text: `Переведи элементы массива на русский. Сохрани количество элементов, порядок и структуру. Ответ строго в формате JSON: {"items":[{"name":"...","instructions":["..."]}]}\n${JSON.stringify(source)}` }] }],
+            systemInstruction: { parts: [{ text: EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT }] },
+            contents: [{ role: 'user', parts: [{ text: `${EXERCISE_DB_TRANSLATION_REQUEST}\n${JSON.stringify(source)}` }] }],
             generationConfig: { temperature: 0.1, maxOutputTokens: 6000, responseMimeType: 'application/json' },
           }),
           signal: AbortSignal.timeout(45000),

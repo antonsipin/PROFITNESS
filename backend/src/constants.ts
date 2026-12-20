@@ -89,7 +89,9 @@ export const DEFAULT_API_PUBLIC_URL = process.env.API_PUBLIC_URL!
 export const EXERCISE_DB_API_URL = process.env.EXERCISE_DB_API_URL!
 export const EXERCISE_DB_QUERY = { limitParameter: 'limit', limit: '100', bodyParts: 'bodyParts' } as const
 export const EXERCISE_DB_CACHE_PREFIX = 'exercisedb:v1:'
-export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v1'
+export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v2'
+export const EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT = 'Ты переводчик фитнес-упражнений. Переводи названия и инструкции строго на современный русский язык (ru-RU), не на украинский и не на другой язык. Используй русскую фитнес-терминологию и русские формы слов. Например, пиши «Жим от груди в тренажёре», а не «Жим від грудей у тренажері». Названия переводи кратко и естественно. Инструкции переводи точно, сохраняя нумерацию, смысл и порядок шагов. Не добавляй советов или текста от себя. Верни только JSON по заданной структуре.'
+export const EXERCISE_DB_TRANSLATION_REQUEST = 'Переведи элементы массива на русский язык (ru-RU). В каждом поле name и instructions должен быть русский текст; украинские слова и формы недопустимы. Сохрани количество элементов, порядок и структуру. Ответ строго в формате JSON: {"items":[{"name":"...","instructions":["..."]}]}'
 export const EXERCISE_DB_LOG_MESSAGES = {
   requestFailed: '[exercises] ExerciseDB request failed; using local exercises',
   returnedStatus: (status: number) => `[exercises] ExerciseDB returned ${status}; using local exercises`,
