@@ -11,8 +11,9 @@ import { PrismaService } from '../infrastructure/prisma.service'
 import { RedisService } from '../infrastructure/redis.service'
 import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
+import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
- import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -170,20 +171,29 @@ export class AppService {
   }
 
   private async listExerciseDbGroup(group: string, bodyPart: string) {
-    const cacheKey = `exercisedb:v1:${bodyPart}:ru-v1`
+    const cacheKey = `${EXERCISE_DB_CACHE_PREFIX}${bodyPart}${EXERCISE_DB_CACHE_SUFFIX}`
     const cached = await this.redis.get<unknown[]>(cacheKey)
     if (cached) return cached
     if (group === BACKEND_TEXT.text024) {
-      const previousPressCache = await this.redis.get<unknown[]>('exercisedb:v1:press:ru-v2')
+      const previousPressCache = await this.redis.get<unknown[]>(EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY)
       if (previousPressCache) return previousPressCache
     }
 
     const records: unknown[] = []
     const url = new URL(EXERCISE_DB_API_URL)
-    url.searchParams.set('limit', '100')
-    url.searchParams.set('bodyParts', bodyPart)
-    const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
-    if (!response.ok) throw new ServiceUnavailableException(BACKEND_TEXT.text025)
+    url.searchParams.set(EXERCISE_DB_QUERY.limitParameter, EXERCISE_DB_QUERY.limit)
+    url.searchParams.set(EXERCISE_DB_QUERY.bodyParts, bodyPart)
+    let response: Response
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+    } catch (error) {
+      console.warn(EXERCISE_DB_LOG_MESSAGES.requestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+      return this.fallbackExercises(group)
+    }
+    if (!response.ok) {
+      console.warn(EXERCISE_DB_LOG_MESSAGES.returnedStatus(response.status))
+      return this.fallbackExercises(group)
+    }
     const payload = await response.json() as { data?: unknown[]; exercises?: unknown[] }
     records.push(...(payload.data ?? payload.exercises ?? []))
     const seenNames = new Set<string>()
@@ -213,10 +223,27 @@ export class AppService {
         videoAvailable: false,
       }))
 
-    if (!selected.length) throw new ServiceUnavailableException(BACKEND_TEXT.exerciseDbGroupEmpty(group))
-    const localized = await this.translateExerciseDbItems(selected)
+    if (!selected.length) return this.fallbackExercises(group)
+    let localized: typeof selected
+    try {
+      localized = await this.translateExerciseDbItems(selected)
+    } catch (error) {
+      console.warn(BACKEND_ERRORS.exerciseDbTranslationFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+      return this.fallbackExercises(group)
+    }
     await this.redis.set(cacheKey, localized, 86400)
     return localized
+  }
+
+  private async fallbackExercises(group: string) {
+    const wgerExercises = await this.wger.listExercises(group).catch((error) => {
+      console.warn(BACKEND_ERRORS.wgerFallbackRequestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+      return []
+    })
+    if (wgerExercises.length) return wgerExercises
+    const stored = await this.prisma.exercise.findMany({ where: { muscleGroup: group } }).catch(() => [])
+    const curated = SEED_EXERCISES.filter((exercise) => exercise.muscleGroup === group)
+    return [...new Map([...curated, ...stored].map((exercise) => [exercise.name, exercise])).values()]
   }
 
   private async translateExerciseDbItems<T extends { name: string; instructions: string[] }>(items: T[]): Promise<T[]> {

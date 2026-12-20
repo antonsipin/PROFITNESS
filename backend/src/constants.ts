@@ -38,6 +38,22 @@ export const EXERCISE_DB_BODY_PART_BY_GROUP: Record<string, string> = {
   'Пресс': 'waist', 'Плечи': 'shoulders', 'Предплечья': 'lower arms', 'Икры': 'lower legs',
   'Шея': 'neck', 'Кардио': 'cardio',
 }
+export const WGER_CATEGORY_BY_GROUP: Record<string, number> = {
+  'Грудь': 11,
+  'Спина': 12,
+  'Ноги': 9,
+  'Икры': 14,
+  'Руки': 8,
+  'Предплечья': 8,
+  'Пресс': 10,
+  'Плечи': 13,
+  'Кардио': 15,
+}
+export const WGER_EXERCISE_LANGUAGE_IDS = { preferred: 15, fallback: 2 } as const
+export const WGER_EXERCISE_CACHE_KEY = (category: number) => `wger:exercises:${category}:v2`
+export const WGER_EXERCISE_ENDPOINT = '/exerciseinfo/'
+export const WGER_EXERCISE_QUERY = { language: '2', limit: '100' } as const
+export const HTTP_ACCEPT_JSON = 'application/json'
 
 export const WGER_API_BASE_URL = process.env.WGER_API_URL!.replace(/\/$/, '')
 export const WGER_SITE_URL = process.env.WGER_SITE_URL!
@@ -71,6 +87,14 @@ export const DEFAULT_API_PORT = 3000
 export const DEFAULT_CLIENT_APP_URL = process.env.CLIENT_APP_URL!
 export const DEFAULT_API_PUBLIC_URL = process.env.API_PUBLIC_URL!
 export const EXERCISE_DB_API_URL = process.env.EXERCISE_DB_API_URL!
+export const EXERCISE_DB_QUERY = { limitParameter: 'limit', limit: '100', bodyParts: 'bodyParts' } as const
+export const EXERCISE_DB_CACHE_PREFIX = 'exercisedb:v1:'
+export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v1'
+export const EXERCISE_DB_LOG_MESSAGES = {
+  requestFailed: '[exercises] ExerciseDB request failed; using local exercises',
+  returnedStatus: (status: number) => `[exercises] ExerciseDB returned ${status}; using local exercises`,
+} as const
+export const EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY = 'exercisedb:v1:press:ru-v2'
 export const GEMINI_API_URL = process.env.GEMINI_API_URL!
 export const OAUTH_ENDPOINTS: Record<OAuthProvider, { authorize: string; token: string; profile: string }> = {
   google: { authorize: process.env.GOOGLE_OAUTH_AUTHORIZE_URL!, token: process.env.GOOGLE_OAUTH_TOKEN_URL!, profile: process.env.GOOGLE_OAUTH_PROFILE_URL! },

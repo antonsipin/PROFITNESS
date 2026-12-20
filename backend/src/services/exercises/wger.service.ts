@@ -1,7 +1,7 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { BACKEND_TEXT } from '../../text.constants'
 import { RedisService } from '../infrastructure/redis.service'
-import { EXERCISE_NAME_ALIASES, WGER_API_BASE_URL, WGER_CATALOG_CACHE_KEY, WGER_CACHE_TTL_SECONDS, WGER_VIDEO_CACHE_PREFIX, WGER_VIDEO_LICENSES, WGER_SITE_URL } from '../../constants'
+import { EXERCISE_NAME_ALIASES, WGER_API_BASE_URL, WGER_CATALOG_CACHE_KEY, WGER_CACHE_TTL_SECONDS, WGER_VIDEO_CACHE_PREFIX, WGER_VIDEO_LICENSES, WGER_SITE_URL, WGER_CATEGORY_BY_GROUP, WGER_EXERCISE_LANGUAGE_IDS, WGER_EXERCISE_CACHE_KEY, WGER_EXERCISE_ENDPOINT, WGER_EXERCISE_QUERY, HTTP_ACCEPT_JSON } from '../../constants'
 
 import type { ExerciseVideo, WgerExerciseInfo, WgerLicense } from '../../Types'
 import { BACKEND_ERRORS } from '../../errors'
@@ -49,6 +49,30 @@ export class WgerService {
       offset: 0,
       nextOffset: null,
     }
+  }
+
+  async listExercises(group: string) {
+    const category = WGER_CATEGORY_BY_GROUP[group]
+    if (!category) return []
+    const cacheKey = WGER_EXERCISE_CACHE_KEY(category)
+    const cached = await this.redis.get<unknown[]>(cacheKey)
+    if (cached?.length) return cached
+
+    const query = new URLSearchParams({ ...WGER_EXERCISE_QUERY, category: String(category) })
+    const response = await fetch(`${this.baseUrl}${WGER_EXERCISE_ENDPOINT}?${query}`, { headers: { Accept: HTTP_ACCEPT_JSON }, signal: AbortSignal.timeout(20000) })
+    if (!response.ok) throw new ServiceUnavailableException(BACKEND_ERRORS.wgerApiHttpError(response.status))
+    const payload = await response.json() as { results?: Array<Record<string, unknown>> }
+    const exercises = (payload.results ?? []).flatMap((item) => {
+      const translations = Array.isArray(item.translations) ? item.translations as Array<Record<string, unknown>> : []
+      const translation = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.preferred) ?? translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.fallback) ?? translations[0]
+      const name = typeof translation?.name === 'string' ? translation.name.trim() : ''
+      if (!name) return []
+      const images = Array.isArray(item.images) ? item.images as Array<Record<string, unknown>> : []
+      const image = images.find((value) => value.is_main === true)?.image ?? images[0]?.image
+      return [{ id: `wger-${item.id}`, name, muscleGroup: group, duration: 5, calories: 30, image: typeof image === 'string' ? image : undefined, videoAvailable: false }]
+    })
+    await this.redis.set(cacheKey, exercises, WGER_CACHE_TTL_SECONDS.catalog)
+    return exercises
   }
 
   private uniqueVideos(videos: ExerciseVideo[]) {
