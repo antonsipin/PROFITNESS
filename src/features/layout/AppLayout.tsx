@@ -13,7 +13,7 @@ import { useChatHistory, useProfile, useSendMessage } from '../../api/hooks'
 import { TRAINING_LEVEL_NAMES } from '../../constants'
 import type { Screen } from '../../Types'
 import type { UserProfile } from '../../Types'
-import { Activity, BarChart3, Bot, ChevronRight, CircleUserRound, Dumbbell, LogOut, PencilLine, Send, Sparkles, Star, Trophy, UserRound, X } from 'lucide-react'
+import { Activity, BarChart3, ChevronRight, CircleUserRound, Dumbbell, LogOut, PencilLine, Send, Sparkles, Star, Trophy, UserRound, X } from 'lucide-react'
 
 
 export function BottomTabs({ active, navigate, authenticated }: { active: Screen; navigate: (screen: Screen) => void; authenticated: boolean }) {
@@ -77,7 +77,7 @@ export function ChatWidget({ onLogin }: { onLogin: () => void }) {
     catch (error) { setMessages((current) => [...current, { who: 'ai', text: error instanceof Error ? error.message : FRONT_ERRORS.sendMessage }]) }
   }
   return <>
-    <button className="chat-fab" onClick={() => setOpen(true)} aria-label={FRONT_TEXT.text147}><Bot /><span>{FRONT_TEXT.text004}</span></button>
+    <button className="chat-fab" onClick={() => setOpen(true)} aria-label={FRONT_TEXT.text147}><img src="/images/gym-hero.png" alt="" /><span>{FRONT_TEXT.text004}</span></button>
     <div className={`chat-sheet ${open ? 'open' : ''}`}>
       <div className={`chat-head ${open ? '' : 'collapsed'}`} role={open ? undefined : 'button'} tabIndex={open ? undefined : 0} aria-label={open ? undefined : FRONT_TEXT.text148} onClick={open ? undefined : () => setOpen(true)} onKeyDown={open ? undefined : (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(true) } }}><div className="ai-mark"><Sparkles /></div><div><strong>{FRONT_TEXT.text005}</strong><span><i /> {FRONT_TEXT.text006}</span></div><IconButton label={FRONT_TEXT.text149} onClick={(event) => { event.stopPropagation(); setOpen(false) }}><X /></IconButton></div>
       <div className="messages">{messages.map((m, i) => <div key={i} className={`message ${m.who}`}>{m.text}</div>)}{history.isLoading && <div className="message ai">{FRONT_TEXT.text007}</div>}</div>

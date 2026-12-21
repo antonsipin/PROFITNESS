@@ -11,6 +11,7 @@ import { FRONT_ERRORS } from '../../errors'
 
 import { api } from '../../api/client'
 import { useProfile, useProgress, useUpdateProfile, useUploadAvatar } from '../../api/hooks'
+import { TRAINING_LEVEL_NAMES } from '../../constants'
 
 
 import type { Screen } from '../../Types'
@@ -33,6 +34,41 @@ export function ProfileScreen({ onMenu, navigate }: { onMenu: () => void; naviga
   const [noticeError, setNoticeError] = useState(false)
   const name = profile?.fullName ?? FRONT_TEXT.text182
   const completed = progress?.completed ?? 0
+  const historyCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+  const weightHistory = [...(progress?.weightEntries ?? [])]
+    .sort((first, second) => new Date(first.recordedAt).getTime() - new Date(second.recordedAt).getTime())
+    .filter((entry) => new Date(entry.recordedAt).getTime() >= historyCutoff)
+    .slice(-12)
+  const latestWeight = weightHistory.at(-1)?.weight ?? progress?.currentWeight ?? profile?.weight ?? null
+  const initialWeight = weightHistory[0]?.weight ?? latestWeight
+  const weightDelta = latestWeight !== null && initialWeight !== null ? latestWeight - initialWeight : 0
+  const historyWeights = weightHistory.map((entry) => entry.weight)
+  const minHistoryWeight = historyWeights.length ? Math.min(...historyWeights) : (latestWeight ?? 0) - 0.5
+  const maxHistoryWeight = historyWeights.length ? Math.max(...historyWeights) : (latestWeight ?? 0) + 0.5
+  const weightRange = Math.max(0.5, maxHistoryWeight - minHistoryWeight)
+  const chartWeightValues = weightHistory.length ? weightHistory : latestWeight === null ? [] : [{ weight: latestWeight, recordedAt: new Date().toISOString(), id: 'current-weight' }]
+  const weightChartPoints = chartWeightValues.map((entry) => {
+    const time = new Date(entry.recordedAt).getTime()
+    const start = chartWeightValues.length > 1 ? new Date(chartWeightValues[0].recordedAt).getTime() : time - 15 * 86400000
+    const end = chartWeightValues.length > 1 ? new Date(chartWeightValues.at(-1)!.recordedAt).getTime() : time + 15 * 86400000
+    const x = end === start ? 160 : (time - start) / (end - start) * 320
+    const y = 12 + (maxHistoryWeight - entry.weight) / weightRange * 66
+    return { x, y }
+  })
+  const weightCurve = weightChartPoints.length > 1
+    ? weightChartPoints.reduce((path, point, index, points) => {
+      if (index === 0) return `M ${point.x} ${point.y}`
+      const previous = points[index - 1]
+      const midX = (previous.x + point.x) / 2
+      const midY = (previous.y + point.y) / 2
+      return `${path} Q ${previous.x} ${previous.y} ${midX} ${midY}${index === points.length - 1 ? ` T ${point.x} ${point.y}` : ''}`
+    }, '')
+    : weightChartPoints.length === 1 ? `M 0 ${weightChartPoints[0].y} Q 160 ${weightChartPoints[0].y} 320 ${weightChartPoints[0].y}` : ''
+  const weightMonthLabels = Array.from({ length: 4 }, (_, index) => {
+    const date = new Date()
+    date.setMonth(date.getMonth() - (3 - index))
+    return date.toLocaleDateString('ru-RU', { month: 'short' })
+  })
 
   const openEditor = () => {
     const parts = (profile?.fullName ?? '').trim().split(/\s+/).filter(Boolean)
@@ -120,9 +156,9 @@ export function ProfileScreen({ onMenu, navigate }: { onMenu: () => void; naviga
       </div>
       <div className="profile-edit-actions"><button type="button" onClick={() => setEditing(false)}>{FRONT_TEXT.text067}</button><button type="submit" disabled={updateProfile.isPending}>{updateProfile.isPending ? FRONT_TEXT.text156 : FRONT_TEXT.text198}</button></div>
     </form>}
-    <div className="profile-stats"><div><strong>{profile?.height || '—'}</strong><span>{FRONT_TEXT.text068}</span></div><div><strong>{profile?.weight || '—'}</strong><span>{FRONT_TEXT.text069}</span></div><div><strong>{profile?.age || '—'}</strong><span>{FRONT_TEXT.text070}</span></div></div>
+     <div className="profile-stats"><div><strong>{profile?.height || '—'}</strong><span>{FRONT_TEXT.text068}</span></div><div><strong>{latestWeight || '—'}</strong><span>{FRONT_TEXT.text069}</span></div><div><strong>{profile?.level ? TRAINING_LEVEL_NAMES[profile.level] : '—'}</strong><span>{FRONT_TEXT.profileTrainingLevel}</span></div></div>
     <h3 className="content-title">{FRONT_TEXT.text071}{' '}<button onClick={() => navigate('progress')}>{FRONT_TEXT.text072}</button></h3>
-    <div className="mini-chart"><div className="chart-head"><span>{FRONT_TEXT.text073}</span><strong>{FRONT_TEXT.text074}</strong></div><svg viewBox="0 0 320 90" preserveAspectRatio="none"><path d="M0 20 C45 15 65 50 110 43 S170 60 205 45 S260 55 320 20" /></svg><div className="chart-labels"><span>{FRONT_TEXT.text075}</span><span>{FRONT_TEXT.text076}</span><span>{FRONT_TEXT.text077}</span><span>{FRONT_TEXT.text078}</span></div></div>
+     <div className="mini-chart"><div className="chart-head"><span>{FRONT_TEXT.text073}</span><strong className={weightDelta > 0 ? 'weight-increase' : ''}>{weightDelta < 0 ? '−' : weightDelta > 0 ? '+' : ''}{Math.abs(weightDelta).toFixed(1)} {FRONT_TEXT.text102}</strong></div><svg viewBox="0 0 320 90" preserveAspectRatio="none" role="img" aria-label={FRONT_TEXT.profileWeightChartLabel}><path d={weightCurve || 'M 0 45 Q 160 45 320 45'} />{weightChartPoints.map((point, index) => <circle key={chartWeightValues[index].id} cx={point.x} cy={point.y} r="2" />)}</svg><div className="chart-labels">{weightMonthLabels.map((month, index) => <span key={`${month}-${index}`}>{month}</span>)}</div></div>
     <h3 className="content-title">{FRONT_TEXT.text079}{' '}<button onClick={() => navigate('progress')}>{FRONT_TEXT.text072}</button></h3>
     {progress?.workouts.slice(0, 5).map((workout) => <div className="history-row" key={workout.id}><div><Dumbbell /></div><span><strong>{workout.title}</strong><small>{workout.completedAt ? new Date(workout.completedAt).toLocaleDateString('ru-RU') : FRONT_TEXT.text199}</small></span><b>{workout.duration ? FRONT_TEXT.workoutMinutes(workout.duration) : <Check />}</b></div>)}
     {!progress?.workouts.length && !error && <p className="intro">{FRONT_TEXT.text080}</p>}
