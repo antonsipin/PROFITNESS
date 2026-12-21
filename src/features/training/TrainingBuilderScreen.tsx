@@ -25,6 +25,7 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
   const [description, setDescription] = useState(initialTraining?.content ?? '')
   const [group, setGroup] = useState<Group>(MUSCLE_GROUPS[1].name)
   const [selected, setSelected] = useState<Exercise[]>([])
+  const [exerciseMessage, setExerciseMessage] = useState('')
   const [prompt, setPrompt] = useState('')
   const [generating, setGenerating] = useState(false)
   const [notice, setNotice] = useState('')
@@ -33,8 +34,13 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
   const updateTraining = useUpdateCustomTraining()
   const exercises = useExercises(group)
   const addExercise = (item: Exercise) => {
-    setSelected((current) => current.some((exercise) => exercise.id === item.id) ? current : [...current, item])
+    if (selected.some((exercise) => exercise.id === item.id)) {
+      setExerciseMessage(FRONT_TEXT.builderExerciseAlreadyAdded)
+      return
+    }
+    setSelected((current) => [...current, item])
     setDescription((current) => `${current}${current ? '\n' : ''}${FRONT_TEXT.builderSetLine(item.name)}`)
+    setExerciseMessage(FRONT_TEXT.builderExerciseAdded)
   }
   const generateWithAi = async () => {
     if (!prompt.trim()) return
@@ -60,7 +66,7 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
     finally { setSaving(false) }
   }
   const trainingFields = <><label className="input-label builder-field-label">{FRONT_TEXT.text081}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label><label className="input-label builder-field-label">{FRONT_TEXT.text082}<textarea className="builder-description" value={description} onChange={(event) => setDescription(event.target.value)} /></label></>
-  return <><AppHeader title={initialTraining ? FRONT_TEXT.text204 : FRONT_TEXT.text036} onMenu={onMenu} onBack={onBack} /><HeroStrip eyebrow={FRONT_TEXT.text205} title={initialTraining ? FRONT_TEXT.text206 : FRONT_TEXT.text207} /><main className="page-content">
+  return <><AppHeader title={initialTraining ? FRONT_TEXT.text204 : FRONT_TEXT.text036} onMenu={onMenu} onBack={onBack} /><HeroStrip eyebrow={FRONT_TEXT.text205} title={initialTraining ? FRONT_TEXT.text206 : FRONT_TEXT.text207} /><main className={`page-content builder-page ${mode ? `builder-mode-${mode}` : ''}`}>
     {!initialTraining && !mode && <section className="builder-options" aria-label="Способ создания тренировки">
       <button type="button" onClick={() => { setDescription(''); setMode('videos') }}><Dumbbell /><span><b>{FRONT_TEXT.builderVideoOption}</b><small>{FRONT_TEXT.builderVideoDescription}</small></span></button>
       <button type="button" onClick={() => { setDescription(FRONT_TEXT.builderManualDefault); setMode('manual') }}><FileText /><span><b>{FRONT_TEXT.builderManualOption}</b><small>{FRONT_TEXT.builderManualDescription}</small></span></button>
@@ -69,6 +75,7 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
     {mode && !initialTraining && <button type="button" className="builder-back" onClick={() => setMode(null)}><span aria-hidden="true">←</span>{FRONT_TEXT.builderBack}</button>}
     {mode === 'videos' && !initialTraining && <section className="builder-exercise-picker"><h2>{FRONT_TEXT.builderVideoOption}</h2>
       <label className="input-label"><select aria-label={FRONT_TEXT.builderMuscleGroup} value={group} onChange={(event) => setGroup(event.target.value as Group)}>{MUSCLE_GROUPS.filter((item) => item.name !== MUSCLE_GROUP_NAMES.wholeBody).map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
+      {exerciseMessage && <p className="builder-selected" role="status">{exerciseMessage}</p>}
       {selected.length > 0 && <p className="builder-selected">{FRONT_TEXT.builderAddedCount(selected.length)}</p>}
       <div className="builder-exercise-list">{exercises.isLoading ? <p>{FRONT_TEXT.text168}</p> : exercises.data?.map((item) => <button type="button" key={item.id} onClick={() => addExercise(item)}><img src={item.animationUrl || item.image} alt="" loading="lazy" /><span><b>{item.name}</b><small>{item.muscleGroup}</small></span><Plus /></button>)}</div>
     </section>}

@@ -107,7 +107,7 @@ export default function App() {
   }
   const content = useMemo(() => {
     switch (screen) {
-      case 'home': return <HomeScreen navigate={navigate} onMenu={() => setDrawer(true)} user={authenticated ? profile.data ?? currentUser ?? null : null} />
+      case 'home': return <HomeScreen navigate={navigate} onMenu={() => setDrawer(true)} onMyTrainings={() => { setShowMyTrainings(true); navigate('training') }} user={authenticated ? profile.data ?? currentUser ?? null : null} />
       case 'level': return <LevelScreen onMenu={() => setDrawer(true)} goHome={() => navigate('home')} authenticated={authenticated} onLogin={() => navigate('login')} selectedLevel={trainingLevel} onLevelChange={updateTrainingLevel} />
       case 'training': return <TrainingScreen onMenu={() => setDrawer(true)} onBack={() => navigate('home')} select={(g) => { setGroup(g); setWorkoutReturnScreen('exercises'); navigate('exercises') }} level={trainingLevel} onLevelChange={updateTrainingLevel} authenticated={authenticated} onLogin={() => navigate('login')} onCreate={() => { setEditingTraining(null); navigate('create') }} showMyTrainings={showMyTrainings} setShowMyTrainings={setShowMyTrainings} onEdit={(training) => { setEditingTraining(training); navigate('create') }} onStartExercise={(item) => { setExercise(item); setWorkoutReturnScreen('training'); navigate('workout') }} />
       case 'exercises': return <ExercisesScreen group={group} level={trainingLevel} authenticated={authenticated} userId={currentUser?.id ?? profile.data?.id} onMenu={() => setDrawer(true)} back={() => navigate('training')} start={(item) => { setExercise(item); setWorkoutReturnScreen('exercises'); navigate('workout') }} />
@@ -120,10 +120,10 @@ export default function App() {
       case 'login': return <LoginScreen onAuthenticated={onAuthenticated} onBack={() => navigate('home')} initialError={authNotice} />
     }
   }, [screen, group, exercise, authenticated, trainingLevel, updateTrainingLevel, showMyTrainings, editingTraining, workoutReturnScreen, authNotice, currentUser, profile.data])
-  if (screen === 'login') return <div className="app-shell auth-shell">{content}<SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} /><BottomTabs active="login" navigate={navigate} authenticated={authenticated} /></div>
+  if (screen === 'login') return <div className="app-shell auth-shell">{content}<SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={() => { setShowMyTrainings(true); navigate('training') }} /><BottomTabs active="login" navigate={navigate} authenticated={authenticated} /></div>
   return <div className="app-shell" onTouchStart={(e) => setStartX(e.touches[0].clientX)} onTouchEnd={(e) => { if (startX !== null && startX < 30 && e.changedTouches[0].clientX - startX > 80) setDrawer(true); setStartX(null) }}>
     {content}
-    <SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} />
+    <SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={() => { setShowMyTrainings(true); navigate('training') }} />
     <ChatWidget onLogin={() => navigate('login')} />
     {screen !== 'workout' && <BottomTabs active={screen} navigate={navigate} authenticated={authenticated} />}
   </div>

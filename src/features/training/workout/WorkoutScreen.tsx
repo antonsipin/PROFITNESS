@@ -36,7 +36,10 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
   const [videoStarted, setVideoStarted] = useState(false)
   const [activeVideo, setActiveVideo] = useState<ExerciseVideo | null>(null)
   const sessionStartedAt = useRef<number | null>(null)
-  const videos = useExerciseVideos(exercise.videoAvailable === false || exercise.animationUrl ? '' : exercise.name)
+  const exerciseCatalog = useExercises()
+  const catalogExercise = exerciseCatalog.data?.find((item) => item.name.trim().toLocaleLowerCase() === exercise.name.trim().toLocaleLowerCase())
+  const exerciseAnimation = exercise.animationUrl ?? catalogExercise?.animationUrl
+  const videos = useExerciseVideos(exercise.videoAvailable === false || exerciseAnimation ? '' : exercise.name)
 
   useEffect(() => {
     setVideoStarted(false)
@@ -54,12 +57,12 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     localStorage.setItem(ACTIVE_WORKOUT_STORAGE_KEY, JSON.stringify({ id: exercise.id, title: exercise.name, startedAt: sessionStartedAt.current, elapsedSeconds: Math.max(0, duration - seconds), running, updatedAt: Date.now() }))
   }, [duration, exercise.id, exercise.name, running, seconds])
   useEffect(() => {
-    if (exercise.videoAvailable === false || exercise.animationUrl) return
+    if (exercise.videoAvailable === false || exerciseAnimation) return
     const result = videos.data
     if (!result) return
     setActiveVideo(result.matched ? result.videos[0] ?? null : null)
     setVideoStarted(false)
-  }, [videos.data, exercise.videoAvailable, exercise.animationUrl])
+  }, [videos.data, exercise.videoAvailable, exerciseAnimation])
   useEffect(() => {
     if (!running) return
     if (seconds <= 0) {
@@ -81,7 +84,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     <section className="reference-card">
       <header><h1>{exercise.videoAvailable === false ? FRONT_TEXT.text135 : FRONT_TEXT.text173}</h1>{exercise.videoAvailable === false && <p>{FRONT_TEXT.text052}</p>}</header>
       <div className="phone-workout">
-        {exercise.animationUrl && <div className="exercisedb-demo"><img src={exercise.animationUrl} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} /><small>{FRONT_TEXT.text053}</small></div>}
+         {exerciseAnimation && <div className="exercisedb-demo"><img src={exerciseAnimation} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} /><small>{FRONT_TEXT.text053}</small></div>}
         {exercise.videoAvailable !== false && (activeVideo && videoStarted
           ? <div className="wger-player">{activeVideo.provider === 'youtube'
             ? <iframe key={activeVideo.url} className="wger-video" src={`${activeVideo.url}?autoplay=1&controls=1`} title={FRONT_TEXT.exerciseVideoTitle(activeVideo.exerciseName)} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />

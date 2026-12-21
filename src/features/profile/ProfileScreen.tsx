@@ -134,7 +134,7 @@ export function ProfileScreen({ onMenu, navigate }: { onMenu: () => void; naviga
     }
   }
 
-  return <><AppHeader title={FRONT_TEXT.text188} onMenu={onMenu} onBack={() => navigate('home')} /><HeroStrip eyebrow={FRONT_TEXT.text189} title={name.toUpperCase()} /><main className="page-content">
+  return <><AppHeader title={FRONT_TEXT.text188} onMenu={onMenu} onBack={() => navigate('home')} /><HeroStrip eyebrow={FRONT_TEXT.text189} title={name.toUpperCase()} /><main className="page-content profile-page">
     {error && <div className="api-error">{isLoading ? FRONT_TEXT.text190 : FRONT_TEXT.text191}<button className="auth-inline" onClick={() => navigate('login')}>{FRONT_TEXT.text060}</button></div>}
     <div className="profile-card">
       <input ref={avatarInput} className="profile-avatar-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={changeAvatar} aria-label={FRONT_TEXT.text192} />

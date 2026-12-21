@@ -27,16 +27,17 @@ export function BottomTabs({ active, navigate, authenticated }: { active: Screen
   return <nav className="bottom-tabs">{tabs.map((tab) => <button key={tab.label} className={`${active === tab.screen || (tab.screen === 'profile' && active === 'login') ? 'active' : ''} ${!authenticated && ['training', 'level', 'progress'].includes(tab.screen) ? 'locked' : ''}`} onClick={() => navigate(tab.screen === 'profile' && !authenticated ? 'login' : tab.screen)}>{tab.icon}<span>{tab.label}</span></button>)}</nav>
 }
 
-export function SidePanel({ open, close, navigate, logout, authenticated, user }: { open: boolean; close: () => void; navigate: (screen: Screen) => void; logout: () => void; authenticated: boolean; user: UserProfile | null }) {
+export function SidePanel({ open, close, navigate, logout, authenticated, user, onMyTrainings }: { open: boolean; close: () => void; navigate: (screen: Screen) => void; logout: () => void; authenticated: boolean; user: UserProfile | null; onMyTrainings: () => void }) {
   const profile = useProfile(open && authenticated)
   const currentUser = profile.data ?? user
   const name = currentUser?.fullName ?? (!authenticated ? FRONT_TEXT.text140 : profile.isLoading ? FRONT_TEXT.text139 : FRONT_ERRORS.profileUnavailable)
   const levels = TRAINING_LEVEL_NAMES
   const level = currentUser ? levels[currentUser.level] ?? currentUser.level : ''
-  const items: { label: string; screen: Screen; icon: ReactNode }[] = [
+  const items: { label: string; screen: Screen; icon: ReactNode; action?: () => void }[] = [
     ...(authenticated ? [{ label: FRONT_TEXT.text141, screen: 'profile' as Screen, icon: <CircleUserRound /> }] : []),
     { label: FRONT_TEXT.text142, screen: 'level', icon: <Trophy /> },
     { label: FRONT_TEXT.text022, screen: 'training', icon: <Dumbbell /> },
+    { label: FRONT_TEXT.text044, screen: 'training', icon: <Dumbbell />, action: onMyTrainings },
     { label: FRONT_TEXT.text025, screen: 'create', icon: <PencilLine /> },
     { label: FRONT_TEXT.text143, screen: 'premium', icon: <Star /> },
   ]
@@ -45,7 +46,7 @@ export function SidePanel({ open, close, navigate, logout, authenticated, user }
     <aside className={`side-panel ${open ? 'open' : ''}`}>
       <div className="drawer-top"><div className="brand"><Dumbbell size={18} /><span>{FRONT_TEXT.text001}</span></div><IconButton label={FRONT_TEXT.text144} onClick={close}><X /></IconButton></div>
       <button type="button" className={`drawer-profile ${authenticated ? '' : 'auth-link'}`} onClick={() => { if (!authenticated) { navigate('login'); close() } }}><UserAvatar user={currentUser} /><div><strong>{name}</strong>{authenticated && <span>{level}</span>}</div>{!authenticated && <ChevronRight />}</button>
-      <nav>{items.map((item) => <button key={item.label} onClick={() => { navigate(!authenticated && item.screen === 'profile' ? 'login' : item.screen); close() }}>{item.icon}<span>{item.label}</span><ChevronRight /></button>)}</nav>
+      <nav>{items.map((item) => <button key={item.label} onClick={() => { if (item.action) item.action(); else navigate(!authenticated && item.screen === 'profile' ? 'login' : item.screen); close() }}>{item.icon}<span>{item.label}</span><ChevronRight /></button>)}</nav>
       {authenticated && <button className="logout" onClick={logout}><LogOut /><span>{FRONT_TEXT.text145}</span></button>}
     </aside>
   </>
