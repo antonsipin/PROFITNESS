@@ -87,6 +87,7 @@ export const DEFAULT_API_PORT = 3000
 export const DEFAULT_CLIENT_APP_URL = process.env.CLIENT_APP_URL!
 export const DEFAULT_API_PUBLIC_URL = process.env.API_PUBLIC_URL!
 export const EXERCISE_DB_API_URL = process.env.EXERCISE_DB_API_URL!
+export const EXERCISE_DB_MEDIA_PROXY_URL = process.env.EXERCISE_DB_MEDIA_PROXY_URL!
 export const EXERCISE_DB_QUERY = { limitParameter: 'limit', limit: '100', bodyParts: 'bodyParts' } as const
 export const EXERCISE_DB_CACHE_PREFIX = 'exercisedb:v1:'
 export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v2'

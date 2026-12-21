@@ -14,6 +14,7 @@ export const API_ROUTES = {
   trainingDay: '/training-day',
   exercises: '/exercises',
   exerciseVideos: '/exercise-videos',
+  exerciseMedia: '/exercise-media',
   customTrainings: '/trainings/custom',
   customTraining: (id: string) => `/trainings/custom/${encodeURIComponent(id)}`,
   completeCustomTraining: (id: string) => `/trainings/custom/${encodeURIComponent(id)}/complete`,

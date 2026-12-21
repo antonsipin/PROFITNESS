@@ -15,6 +15,7 @@ export const API_ROUTES = {
   trainingDay: 'training-day',
   exercises: 'exercises',
   exerciseVideos: 'exercise-videos',
+  exerciseMedia: 'exercise-media/:fileName',
   customTrainings: 'trainings/custom',
   customTraining: 'trainings/custom/:id',
   completeCustomTraining: 'trainings/custom/:id/complete',

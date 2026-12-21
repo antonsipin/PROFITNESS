@@ -20,6 +20,8 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `package.json` - Project dependencies and the Vite build, development, preview, and formatting scripts
 - `vite.config.ts` - Vite configuration with React, Tailwind CSS v4, and Figma Make plugins plus the `@` alias for `src`
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
+- Move backend services and controllers to separate folders and files
+- Create reusable frontend components
 
 ## Dependencies
 
@@ -41,6 +43,10 @@ Tailwind emits utility classes in `@layer utilities`, and CSS outside any cascad
 - Keep user-facing text (headings, labels, button text, placeholders, errors, accessibility text, and captions) in the existing `src/text.constants.ts` / `src/errors.ts` constants. Add new strings there instead of writing them inline in React components.
 - Reuse existing constants for domain labels and configuration values. Put shared static values (including display names, CSS style strings used by components, and asset mappings) in `src/constants.ts` rather than duplicating string literals across components.
 - Avoid introducing inline string literals for UI content or shared configuration in JSX/TSX; reference the existing constant or add a named constant in the appropriate constants file.
+- Move string values ​​to a separate constants file.
+- Move string URLs to the .env file.
+- Move string error values ​​to the errors file.
+
 
 ## Environment Configuration
 

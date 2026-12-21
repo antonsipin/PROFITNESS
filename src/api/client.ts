@@ -6,6 +6,17 @@ export type { AuthResponse, ApiHealth, ChatMessage, CustomTraining, Exercise, Ex
 
 export const API_ORIGIN = new URL(API_URL).origin
 export const getMediaUrl = (path: string) => new URL(path, `${API_ORIGIN}/`).toString()
+const exerciseMediaUrl = (url?: string) => {
+  if (!url) return url
+  try {
+    const parsed = new URL(url)
+    const fileName = parsed.pathname.match(/^\/media\/([a-zA-Z0-9_-]+\.gif)$/i)?.[1]
+    if (parsed.hostname !== 'static.exercisedb.dev' || !fileName) return url
+    return new URL(`${API_ROUTES.exerciseMedia.replace(/^\/+/, '')}/${encodeURIComponent(fileName)}`, `${API_URL.replace(/\/+$/, '')}/`).toString()
+  } catch {
+    return url
+  }
+}
 
 class ApiClient {
   private accessToken: string | null = localStorage.getItem('accessToken')
@@ -87,8 +98,14 @@ export const profileApi = {
 
 export const trainingApi = {
   getTrainingDay: () => api.request<TrainingDay>(API_ROUTES.trainingDay),
-  listExercises: (muscleGroup?: string) =>
-    api.request<Exercise[]>(`${API_ROUTES.exercises}${muscleGroup ? `?muscleGroup=${encodeURIComponent(muscleGroup)}` : ''}`),
+  listExercises: async (muscleGroup?: string) => {
+    const exercises = await api.request<Exercise[]>(`${API_ROUTES.exercises}${muscleGroup ? `?muscleGroup=${encodeURIComponent(muscleGroup)}` : ''}`)
+    return exercises.map((exercise) => ({
+      ...exercise,
+      image: exerciseMediaUrl(exercise.image),
+      animationUrl: exerciseMediaUrl(exercise.animationUrl),
+    }))
+  },
   setLevel: (level: TrainingLevel) =>
     api.request<UserProfile>(API_ROUTES.profileLevel, { method: 'PATCH', body: JSON.stringify({ level }) }),
   saveCustom: (title: string, content: string) =>
