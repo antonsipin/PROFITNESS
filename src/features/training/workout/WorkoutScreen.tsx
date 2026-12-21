@@ -11,7 +11,7 @@ import { FRONT_ERRORS } from '../../../errors'
 
 import { useQueryClient } from '@tanstack/react-query'
 
-import { api, trainingApi } from '../../../api/client'
+import { api, getExerciseMediaFallbackUrl, trainingApi } from '../../../api/client'
 
 import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
 
@@ -84,7 +84,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     <section className="reference-card">
       <header><h1>{exercise.videoAvailable === false ? FRONT_TEXT.text135 : FRONT_TEXT.text173}</h1>{exercise.videoAvailable === false && <p>{FRONT_TEXT.text052}</p>}</header>
       <div className="phone-workout">
-         {exerciseAnimation && <div className="exercisedb-demo"><img src={exerciseAnimation} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} /><small>{FRONT_TEXT.text053}</small></div>}
+         {exerciseAnimation && <div className="exercisedb-demo"><img src={exerciseAnimation} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} onError={(event) => { const fallback = getExerciseMediaFallbackUrl(exerciseAnimation); if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback }} /><small>{FRONT_TEXT.text053}</small></div>}
         {exercise.videoAvailable !== false && (activeVideo && videoStarted
           ? <div className="wger-player">{activeVideo.provider === 'youtube'
             ? <iframe key={activeVideo.url} className="wger-video" src={`${activeVideo.url}?autoplay=1&controls=1`} title={FRONT_TEXT.exerciseVideoTitle(activeVideo.exerciseName)} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />

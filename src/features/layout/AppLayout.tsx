@@ -16,15 +16,15 @@ import type { UserProfile } from '../../Types'
 import { Activity, BarChart3, ChevronRight, CircleUserRound, Dumbbell, LogOut, PencilLine, Send, Sparkles, Star, Trophy, UserRound, X } from 'lucide-react'
 
 
-export function BottomTabs({ active, navigate, authenticated }: { active: Screen; navigate: (screen: Screen) => void; authenticated: boolean }) {
-  const tabs: { label: string; screen: Screen; icon: ReactNode }[] = [
+export function BottomTabs({ active, navigate, authenticated, isMyTrainings, onTraining, onMyTrainings }: { active: Screen; navigate: (screen: Screen) => void; authenticated: boolean; isMyTrainings: boolean; onTraining: () => void; onMyTrainings: () => void }) {
+  const tabs: { label: string; screen: Screen; icon: ReactNode; action?: () => void; myTrainings?: boolean }[] = [
     { label: authenticated ? FRONT_TEXT.text133 : FRONT_TEXT.text134, screen: 'profile', icon: <UserRound /> },
-    { label: FRONT_TEXT.text135, screen: 'training', icon: <Dumbbell /> },
-    { label: FRONT_TEXT.text136, screen: 'level', icon: <Trophy /> },
+    { label: FRONT_TEXT.text135, screen: 'training', icon: <Dumbbell />, action: onTraining },
+    { label: FRONT_TEXT.text044, screen: 'training', icon: <Trophy />, action: onMyTrainings, myTrainings: true },
     { label: FRONT_TEXT.text137, screen: 'progress', icon: <BarChart3 /> },
     { label: FRONT_TEXT.text138, screen: 'feed', icon: <Activity /> },
   ]
-  return <nav className="bottom-tabs">{tabs.map((tab) => <button key={tab.label} className={`${active === tab.screen || (tab.screen === 'profile' && active === 'login') ? 'active' : ''} ${!authenticated && ['training', 'level', 'progress'].includes(tab.screen) ? 'locked' : ''}`} onClick={() => navigate(tab.screen === 'profile' && !authenticated ? 'login' : tab.screen)}>{tab.icon}<span>{tab.label}</span></button>)}</nav>
+  return <nav className="bottom-tabs">{tabs.map((tab) => <button key={tab.label} className={`${(active === tab.screen && (tab.myTrainings ? isMyTrainings : tab.screen !== 'training' || !isMyTrainings)) || (tab.screen === 'profile' && active === 'login') ? 'active' : ''} ${!authenticated && ['training', 'progress'].includes(tab.screen) ? 'locked' : ''}`} onClick={() => tab.action ? tab.action() : navigate(tab.screen === 'profile' && !authenticated ? 'login' : tab.screen)}>{tab.icon}<span>{tab.label}</span></button>)}</nav>
 }
 
 export function SidePanel({ open, close, navigate, logout, authenticated, user, onMyTrainings }: { open: boolean; close: () => void; navigate: (screen: Screen) => void; logout: () => void; authenticated: boolean; user: UserProfile | null; onMyTrainings: () => void }) {

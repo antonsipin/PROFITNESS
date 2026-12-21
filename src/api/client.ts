@@ -6,15 +6,14 @@ export type { AuthResponse, ApiHealth, ChatMessage, CustomTraining, Exercise, Ex
 
 export const API_ORIGIN = new URL(API_URL).origin
 export const getMediaUrl = (path: string) => new URL(path, `${API_ORIGIN}/`).toString()
-const exerciseMediaUrl = (url?: string) => {
-  if (!url) return url
+export const getExerciseMediaFallbackUrl = (url?: string) => {
+  if (!url) return undefined
   try {
     const parsed = new URL(url)
-    const fileName = parsed.pathname.match(/^\/media\/([a-zA-Z0-9_-]+\.gif)$/i)?.[1]
-    if (parsed.hostname !== 'static.exercisedb.dev' || !fileName) return url
-    return new URL(`${API_ROUTES.exerciseMedia.replace(/^\/+/, '')}/${encodeURIComponent(fileName)}`, `${API_URL.replace(/\/+$/, '')}/`).toString()
+    const fileName = parsed.hostname === 'static.exercisedb.dev' ? parsed.pathname.match(/^\/media\/([a-zA-Z0-9_-]+\.gif)$/i)?.[1] : undefined
+    return fileName ? new URL(`${API_ROUTES.exerciseMedia.replace(/^\/+/, '')}/${encodeURIComponent(fileName)}`, `${API_URL.replace(/\/+$/, '')}/`).toString() : undefined
   } catch {
-    return url
+    return undefined
   }
 }
 
@@ -102,8 +101,9 @@ export const trainingApi = {
     const exercises = await api.request<Exercise[]>(`${API_ROUTES.exercises}${muscleGroup ? `?muscleGroup=${encodeURIComponent(muscleGroup)}` : ''}`)
     return exercises.map((exercise) => ({
       ...exercise,
-      image: exerciseMediaUrl(exercise.image),
-      animationUrl: exerciseMediaUrl(exercise.animationUrl),
+      // Keep ExerciseDB GIFs on their original URL; image proxies can flatten animation to one frame.
+      image: exercise.image,
+      animationUrl: exercise.animationUrl,
     }))
   },
   setLevel: (level: TrainingLevel) =>

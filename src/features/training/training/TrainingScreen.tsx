@@ -14,7 +14,7 @@ import { FRONT_ERRORS } from '../../../errors'
 
 import { useQueryClient } from '@tanstack/react-query'
 
-import { api, trainingApi } from '../../../api/client'
+import { api, getExerciseMediaFallbackUrl, trainingApi } from '../../../api/client'
 
 import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
 
@@ -76,7 +76,8 @@ export function MyTrainingsSection({ authenticated, onLogin, onCreate, onBack, o
       })}</div><h3>{FRONT_TEXT.text038}</h3><div className="my-training-exercises">{planExerciseNames(opened.content, opened.title).map((name, index) => {
         const exercise = exerciseCatalog.data?.find((item) => item.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase())
         const fallback: Exercise = { id: `custom-${opened.id}-${index}`, name, muscleGroup: opened.title, duration: 5, calories: 35, videoAvailable: false }
-        return <button key={`${opened.id}-${index}`} onClick={() => onStartExercise(exercise ?? fallback)}><span className="my-exercise-index">{String(index + 1).padStart(2, '0')}</span>{exercise?.animationUrl || exercise?.image ? <img className="my-exercise-image" src={exercise.animationUrl || exercise.image} alt="" loading="lazy" /> : <Dumbbell />}<strong>{name}</strong><span className="my-exercise-start">{FRONT_TEXT.text039}{' '}<Play size={14} /></span></button>
+        const mediaUrl = exercise?.animationUrl || exercise?.image
+        return <button key={`${opened.id}-${index}`} onClick={() => onStartExercise(exercise ?? fallback)}><span className="my-exercise-index">{String(index + 1).padStart(2, '0')}</span>{mediaUrl ? <img className="my-exercise-image" src={mediaUrl} alt="" loading="lazy" onError={(event) => { const fallbackUrl = getExerciseMediaFallbackUrl(mediaUrl); if (fallbackUrl && event.currentTarget.src !== fallbackUrl) event.currentTarget.src = fallbackUrl }} /> : <Dumbbell />}<strong>{name}</strong><span className="my-exercise-start">{FRONT_TEXT.text039}{' '}<Play size={14} /></span></button>
       })}</div></section>
       : <div className="my-training-list">{trainings.map((training) => <article className="my-training-card" key={training.id}><div className="my-training-card-head"><div><Dumbbell /><strong>{training.title}</strong></div><small>{new Date(training.createdAt).toLocaleDateString('ru-RU')}</small></div><p>{training.content || FRONT_TEXT.text161}</p><div className="my-training-actions"><button onClick={() => setOpened(training)}><Play size={14} /> {FRONT_TEXT.text040}</button><button onClick={() => onEdit(training)}><PencilLine size={14} /> {FRONT_TEXT.text041}</button><button disabled={completeTraining.isPending} onClick={() => void finish(training)}><Check size={14} /> {FRONT_TEXT.text042}</button></div></article>)}</div>}
     {authenticated && <Button className="my-training-create" onClick={onCreate}>{FRONT_TEXT.text036}{' '}<Plus /></Button>}

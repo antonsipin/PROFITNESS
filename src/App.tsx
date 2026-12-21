@@ -120,11 +120,13 @@ export default function App() {
       case 'login': return <LoginScreen onAuthenticated={onAuthenticated} onBack={() => navigate('home')} initialError={authNotice} />
     }
   }, [screen, group, exercise, authenticated, trainingLevel, updateTrainingLevel, showMyTrainings, editingTraining, workoutReturnScreen, authNotice, currentUser, profile.data])
-  if (screen === 'login') return <div className="app-shell auth-shell">{content}<SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={() => { setShowMyTrainings(true); navigate('training') }} /><BottomTabs active="login" navigate={navigate} authenticated={authenticated} /></div>
+  const openTraining = () => { setShowMyTrainings(false); navigate('training') }
+  const openMyTrainings = () => { setShowMyTrainings(true); navigate('training') }
+  if (screen === 'login') return <div className="app-shell auth-shell">{content}<SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={openMyTrainings} /><BottomTabs active="login" navigate={navigate} authenticated={authenticated} isMyTrainings={showMyTrainings} onTraining={openTraining} onMyTrainings={openMyTrainings} /></div>
   return <div className="app-shell" onTouchStart={(e) => setStartX(e.touches[0].clientX)} onTouchEnd={(e) => { if (startX !== null && startX < 30 && e.changedTouches[0].clientX - startX > 80) setDrawer(true); setStartX(null) }}>
     {content}
-    <SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={() => { setShowMyTrainings(true); navigate('training') }} />
+    <SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={openMyTrainings} />
     <ChatWidget onLogin={() => navigate('login')} />
-    {screen !== 'workout' && <BottomTabs active={screen} navigate={navigate} authenticated={authenticated} />}
+    {screen !== 'workout' && <BottomTabs active={screen} navigate={navigate} authenticated={authenticated} isMyTrainings={showMyTrainings} onTraining={openTraining} onMyTrainings={openMyTrainings} />}
   </div>
 }
