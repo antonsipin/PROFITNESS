@@ -18,10 +18,12 @@ import { WgerService } from './services/exercises/wger.service'
 import { OptionalAuthGuard } from './guards/optional-auth.guard'
 import { FeedGateway } from './gateways/feed.gateway'
 import { OAuthService } from './services/auth/oauth.service'
+import { ObjectStorageService } from './services/infrastructure/object-storage.service'
+import { MediaController } from './controllers/media/media.controller'
 
 @Module({
   imports: [JwtModule.register({ secret: process.env.JWT_SECRET! })],
-  controllers: [HealthController, AuthController, ProfileController, ExercisesController, TrainingsController, ProgressController, ChatController, FeedController, SubscriptionController],
-  providers: [AppService, PrismaService, RedisService, EventsService, AuthGuard, OptionalAuthGuard, FeedGateway, OAuthService, WgerService],
+  controllers: [HealthController, AuthController, ProfileController, ExercisesController, TrainingsController, ProgressController, ChatController, FeedController, SubscriptionController, MediaController],
+  providers: [AppService, PrismaService, RedisService, EventsService, AuthGuard, OptionalAuthGuard, FeedGateway, OAuthService, WgerService, ObjectStorageService],
 })
 export class AppModule {}

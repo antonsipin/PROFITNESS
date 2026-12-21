@@ -11,13 +11,14 @@ import { PrismaService } from '../infrastructure/prisma.service'
 import { RedisService } from '../infrastructure/redis.service'
 import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
+import { ObjectStorageService } from '../infrastructure/object-storage.service'
 import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
 import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
-  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService, private readonly events: EventsService, private readonly jwt: JwtService, private readonly wger: WgerService, private readonly feedGateway: FeedGateway) {}
+  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService, private readonly events: EventsService, private readonly jwt: JwtService, private readonly wger: WgerService, private readonly feedGateway: FeedGateway, private readonly storage: ObjectStorageService) {}
 
   health() { return { status: 'ok', services: { api: 'ok' } } }
 
@@ -143,14 +144,14 @@ export class AppService {
     const extension = AVATAR_MEDIA_TYPES[file.mimetype]
     if (!extension) throw new BadRequestException(BACKEND_TEXT.text023)
     const user = await this.resolveUser(userId)
-    const uploadDirectory = join(process.cwd(), 'uploads')
-    await mkdir(uploadDirectory, { recursive: true })
     const filename = `${randomUUID()}.${extension}`
-    await writeFile(join(uploadDirectory, filename), file.buffer, { flag: 'wx' })
+    const mediaUrl = this.storage.enabled
+      ? await this.storage.put(`avatar-${filename}`, file.buffer, file.mimetype)
+      : await this.saveLocalUpload(filename, file.buffer)
     const previous = user.avatarUrl
-    const result = await this.prisma.user.update({ where: { id: user.id }, data: { avatarUrl: `/uploads/${filename}` } })
+    const result = await this.prisma.user.update({ where: { id: user.id }, data: { avatarUrl: mediaUrl } })
     if (previous?.startsWith('/uploads/') && !previous.slice(9).includes('/')) {
-      await unlink(join(uploadDirectory, previous.slice(9))).catch(() => undefined)
+      await unlink(join(process.cwd(), 'uploads', previous.slice(9))).catch(() => undefined)
     }
     const profile = this.toProfile(result)
     await this.redis.set(`profile:${user.id}`, profile)
@@ -485,11 +486,10 @@ export class AppService {
     if (file) {
       const extension = FEED_MEDIA_TYPES[file.mimetype]
       if (!extension) throw new BadRequestException(BACKEND_TEXT.text047)
-      const uploadDirectory = join(process.cwd(), 'uploads')
-      await mkdir(uploadDirectory, { recursive: true })
       const filename = `${randomUUID()}.${extension}`
-      await writeFile(join(uploadDirectory, filename), file.buffer, { flag: 'wx' })
-      mediaUrl = `/uploads/${filename}`
+      mediaUrl = this.storage.enabled
+        ? await this.storage.put(`feed-${filename}`, file.buffer, file.mimetype)
+        : await this.saveLocalUpload(filename, file.buffer)
       mediaType = file.mimetype.startsWith('image/') ? 'image' : 'video'
     }
 
@@ -500,6 +500,13 @@ export class AppService {
     await this.events.publish('feed.post.created', { postId: post.id, userId })
     this.feedGateway.broadcast('post', post.id)
     return { ...post, reactionCounts: {}, myReaction: null }
+  }
+
+  private async saveLocalUpload(filename: string, buffer: Buffer) {
+    const uploadDirectory = join(process.cwd(), 'uploads')
+    await mkdir(uploadDirectory, { recursive: true })
+    await writeFile(join(uploadDirectory, filename), buffer, { flag: 'wx' })
+    return `/uploads/${filename}`
   }
 
   async reactToFeedPost(postId: string, reaction: string, guestId: string, userId?: string) {
