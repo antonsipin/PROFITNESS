@@ -13,7 +13,7 @@ import { WgerService } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -248,7 +248,6 @@ export class AppService {
 
   private async translateExerciseDbItems<T extends { name: string; instructions: string[] }>(items: T[]): Promise<T[]> {
     const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) throw new ServiceUnavailableException(BACKEND_TEXT.text026)
     const translated = items.map((item) => ({ ...item, name: '', instructions: [] as string[] }))
     const batches: number[][] = []
     let batch: number[] = []
@@ -263,8 +262,10 @@ export class AppService {
 
     const translateBatch = async (indexes: number[]) => {
       const source = indexes.map((index) => ({ name: items[index].name, instructions: items[index].instructions }))
+      let text = ''
       let response: Response
       try {
+        if (!apiKey) throw new Error('Gemini is not configured')
         const model = GEMINI_MODEL
         const requestUrl = `${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`
         const requestOptions: RequestInit = {
@@ -282,16 +283,14 @@ export class AppService {
           await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
           response = await fetch(requestUrl, requestOptions)
         }
+        if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`)
+        const payload = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+        text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
+        if (!text) throw new Error('Gemini returned an empty translation')
       } catch (error) {
-        console.warn('[exercises] Gemini translation request failed', error instanceof Error ? error.message : 'unknown error')
-        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+        console.warn('[exercises] Gemini translation failed; trying Yandex AI', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+        text = await this.generateWithGigaChat(EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, `${EXERCISE_DB_TRANSLATION_REQUEST}\n${JSON.stringify(source)}`, 0.1, 6000)
       }
-      if (!response.ok) {
-        console.warn('[exercises] Gemini translation rejected request', response.status, (await response.text()).slice(0, 300))
-        throw new ServiceUnavailableException(BACKEND_TEXT.text026)
-      }
-      const payload = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-      const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
       let result: { items?: { name?: string; instructions?: string[] }[] }
       try {
         result = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
@@ -404,8 +403,6 @@ export class AppService {
     const prompt = content.trim()
     if (!prompt) throw new ConflictException(BACKEND_TEXT.text036)
     if (prompt.length > 4000) throw new ConflictException(BACKEND_TEXT.text037)
-    const apiKey = process.env.GEMINI_API_KEY
-    if (!apiKey) throw new ServiceUnavailableException(BACKEND_TEXT.text038)
     const user = await this.resolveUser(userId)
     const previous = await this.prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'desc' }, take: 18 })
     const history = [...previous.reverse(), { role: 'user', content: prompt }]
@@ -414,6 +411,8 @@ export class AppService {
 
     let reply: string
     try {
+      const apiKey = process.env.GEMINI_API_KEY
+      if (!apiKey) throw new Error('Gemini is not configured')
       const model = GEMINI_MODEL
       const response = await fetch(`${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
         method: 'POST',
@@ -425,23 +424,41 @@ export class AppService {
         }),
         signal: AbortSignal.timeout(30000),
       })
-      if (!response.ok) {
-        const status = response.status
-        if (status === 429) throw new ServiceUnavailableException(BACKEND_TEXT.text040)
-        if (status === 400 || status === 403) throw new ServiceUnavailableException(BACKEND_TEXT.text041)
-        throw new ServiceUnavailableException(BACKEND_TEXT.text042)
-      }
+      if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`)
       const data = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
       reply = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
-      if (!reply) throw new ServiceUnavailableException(BACKEND_TEXT.text043)
-    } catch (error) {
-      if (error instanceof ServiceUnavailableException) throw error
-      throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+      if (!reply) throw new Error('Gemini returned an empty reply')
+      } catch (error) {
+        console.warn('[chat] Gemini failed; trying GigaChat', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+        try {
+          reply = await this.generateWithGigaChat(BACKEND_TEXT.text039, history.map((message) => `${message.role === 'model' ? 'Ассистент' : 'Пользователь'}: ${message.parts[0].text}`).join('\n'), 0.7, 700)
+        } catch (fallbackError) {
+          console.error('[chat] GigaChat fallback failed', fallbackError instanceof Error ? fallbackError.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+        }
     }
 
     await this.prisma.chatMessage.create({ data: { userId: user.id, role: 'user', content: prompt } })
     await this.events.publish('chat.message.created', { userId: user.id })
     return this.prisma.chatMessage.create({ data: { userId: user.id, role: 'assistant', content: reply } })
+  }
+
+  private async generateWithGigaChat(systemPrompt: string, userPrompt: string, temperature: number, maxTokens: number) {
+    if (!CLOUDRU_API_KEY) throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+    const response = await fetch(`${CLOUDRU_API_URL.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${CLOUDRU_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: CLOUDRU_GIGACHAT_MODEL, max_tokens: maxTokens, temperature, presence_penalty: 0, top_p: 0.95, messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userPrompt }] }),
+      signal: AbortSignal.timeout(45000),
+    })
+    if (!response.ok) {
+      console.error('[ai] Cloud.ru GigaChat request failed', response.status)
+      throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+    }
+    const payload = await response.json() as { choices?: { message?: { content?: string } }[] }
+    const text = payload.choices?.[0]?.message?.content?.trim()
+    if (!text) throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+    return text
   }
 
   async listFeed(guestId: string, userId?: string) {

@@ -108,6 +108,9 @@ export const OAUTH_PROFILE_AUTH_SCHEMES: Record<Exclude<OAuthProvider, 'vk'>, st
   yandex: process.env.YANDEX_OAUTH_PROFILE_AUTH_SCHEME!,
 }
 export const GEMINI_MODEL = process.env.GEMINI_MODEL!
+export const CLOUDRU_API_URL = process.env.CLOUDRU_API_URL ?? 'https://foundation-models.api.cloud.ru/v1'
+export const CLOUDRU_API_KEY = process.env.CLOUDRU_API_KEY
+export const CLOUDRU_GIGACHAT_MODEL = process.env.CLOUDRU_GIGACHAT_MODEL ?? 'GigaChat/GigaChat-4-708B-A41'
 export const PASSWORD_RESET_TOKEN_TTL_MS = Number(process.env.PASSWORD_RESET_TOKEN_TTL_MS)
 export const PASSWORD_HASH_ROUNDS = Number(process.env.PASSWORD_HASH_ROUNDS)
 export const AUTH_TOKEN_TTL = {
