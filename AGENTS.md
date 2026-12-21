@@ -22,6 +22,7 @@ This is the canonical project structure. Start with task-relevant files below. O
 - `.mise.toml` - Toolchain versions for Node.js and pnpm
 - Move backend services and controllers to separate folders and files
 - Create reusable frontend components
+- Move all calculations into separate functions in a separate file with utilities
 
 ## Dependencies
 

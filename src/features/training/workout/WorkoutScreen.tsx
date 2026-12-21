@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 
 import { Button } from '../../../components/Button/Button'
@@ -15,7 +15,7 @@ import { api, trainingApi } from '../../../api/client'
 
 import { useCompleteCustomTraining, useCustomTrainings, useExerciseVideos, useExercises, useTrainingDay } from '../../../api/hooks'
 
-import { APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
+import { ACTIVE_WORKOUT_STORAGE_KEY, APPROVED_EXERCISE_NAMES, HERO_IMAGE, LEVEL_CHOICES, LEVEL_DURATIONS, MUSCLE_GROUPS, TRAINING_LEVELS } from '../../../constants'
 
 import type { Group } from '../../../Types'
 
@@ -35,6 +35,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
   const [completion, setCompletion] = useState('')
   const [videoStarted, setVideoStarted] = useState(false)
   const [activeVideo, setActiveVideo] = useState<ExerciseVideo | null>(null)
+  const sessionStartedAt = useRef<number | null>(null)
   const videos = useExerciseVideos(exercise.videoAvailable === false || exercise.animationUrl ? '' : exercise.name)
 
   useEffect(() => {
@@ -44,6 +45,14 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     setRunning(false)
     setCompletion('')
   }, [exercise.id, exercise.name, duration])
+  useEffect(() => {
+    if (seconds <= 0) {
+      localStorage.removeItem(ACTIVE_WORKOUT_STORAGE_KEY)
+      return
+    }
+    sessionStartedAt.current ??= Date.now() - Math.max(0, duration - seconds) * 1000
+    localStorage.setItem(ACTIVE_WORKOUT_STORAGE_KEY, JSON.stringify({ id: exercise.id, title: exercise.name, startedAt: sessionStartedAt.current, elapsedSeconds: Math.max(0, duration - seconds), running, updatedAt: Date.now() }))
+  }, [duration, exercise.id, exercise.name, running, seconds])
   useEffect(() => {
     if (exercise.videoAvailable === false || exercise.animationUrl) return
     const result = videos.data
@@ -82,7 +91,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
         {exercise.videoAvailable !== false && videos.isError && <p className="api-error">{FRONT_ERRORS.exerciseVideo}</p>}
          {exercise.videoAvailable !== false && videos.data?.matched && videos.data.videos.length > 1 && <div className="wger-video-list matched-videos">{videos.data.videos.map((item, index) => <button key={item.id} className={activeVideo?.id === item.id ? 'selected' : ''} onClick={() => { setActiveVideo(item); setVideoStarted(false) }}><Play size={14} /><span>{FRONT_TEXT.text057}{' '}{index + 1}</span><small>{item.duration ? FRONT_TEXT.videoDuration(Math.round(item.duration)) : FRONT_TEXT.text057}</small></button>)}</div>}
          <main className="timer-area"><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</strong>
-          <Button onClick={() => { if (running) { setRunning(false); return } if (seconds === 0) { setSeconds(duration); setCompletion('') } setRunning(true) }}>{running ? FRONT_TEXT.text175 : seconds === 0 ? FRONT_TEXT.text176 : FRONT_TEXT.text039} {seconds === 0 ? <Check /> : running ? <Pause /> : <Play />}</Button>
+          <Button onClick={() => { if (running) { setRunning(false); return } if (seconds === 0) { setSeconds(duration); setCompletion(''); sessionStartedAt.current = Date.now() } else sessionStartedAt.current ??= Date.now() - Math.max(0, duration - seconds) * 1000; setRunning(true) }}>{running ? FRONT_TEXT.text175 : seconds === 0 ? FRONT_TEXT.text176 : FRONT_TEXT.text039} {seconds === 0 ? <Check /> : running ? <Pause /> : <Play />}</Button>
           {completion && <p className={completion.includes(FRONT_TEXT.text177) ? 'api-success' : 'api-error'}>{completion}</p>}
           {seconds === 0 && !authenticated && <button className="auth-inline" onClick={onLogin}>{FRONT_TEXT.text059}</button>}
           <div className="coach-tip"><div className="avatar small">{FRONT_TEXT.text004}</div><p><b>{seconds === 0 ? FRONT_TEXT.text178 : FRONT_TEXT.text179}</b>{running ? FRONT_TEXT.text180 : FRONT_TEXT.text181}</p></div>
