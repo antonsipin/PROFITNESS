@@ -27,6 +27,7 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
   const [selected, setSelected] = useState<Exercise[]>([])
   const [exerciseMessage, setExerciseMessage] = useState('')
   const [prompt, setPrompt] = useState('')
+  const [aiPlanReady, setAiPlanReady] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [notice, setNotice] = useState('')
   const [saving, setSaving] = useState(false)
@@ -49,6 +50,7 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
     try {
       const response = await chatApi.send(FRONT_TEXT.builderAiPrompt(prompt))
       setDescription(response.content)
+      setAiPlanReady(true)
     } catch (error) { setNotice(error instanceof Error ? error.message : FRONT_ERRORS.saveTraining) }
     finally { setGenerating(false) }
   }
@@ -74,13 +76,14 @@ export function CreateScreen({ onMenu, onBack, onSaved, onLogin, authenticated, 
     </section>}
     {mode && !initialTraining && <button type="button" className="builder-back" onClick={() => setMode(null)}><span aria-hidden="true">←</span>{FRONT_TEXT.builderBack}</button>}
     {mode === 'videos' && !initialTraining && <section className="builder-exercise-picker"><h2>{FRONT_TEXT.builderVideoOption}</h2>
+      <label className="input-label builder-field-label">{FRONT_TEXT.text081}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label>
       <label className="input-label"><select aria-label={FRONT_TEXT.builderMuscleGroup} value={group} onChange={(event) => setGroup(event.target.value as Group)}>{MUSCLE_GROUPS.filter((item) => item.name !== MUSCLE_GROUP_NAMES.wholeBody).map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}</select></label>
       {exerciseMessage && <p className="builder-selected" role="status">{exerciseMessage}</p>}
       {selected.length > 0 && <p className="builder-selected">{FRONT_TEXT.builderAddedCount(selected.length)}</p>}
       <div className="builder-exercise-list">{exercises.isLoading ? <p>{FRONT_TEXT.text168}</p> : exercises.data?.map((item) => <button type="button" key={item.id} onClick={() => addExercise(item)}><img src={item.animationUrl || item.image} alt="" loading="lazy" /><span><b>{item.name}</b><small>{item.muscleGroup}</small></span><Plus /></button>)}</div>
     </section>}
     {mode === 'manual' && <section className="builder-manual"><h2>{FRONT_TEXT.builderManualOption}</h2>{trainingFields}</section>}
-    {mode === 'ai' && <section className="builder-ai"><h2>{FRONT_TEXT.builderAiOption}</h2><label className="input-label">{FRONT_TEXT.builderAiLabel}<textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={FRONT_TEXT.builderAiPlaceholder} /></label><Button disabled={generating || !prompt.trim()} onClick={generateWithAi}>{generating ? FRONT_TEXT.builderAiLoading : FRONT_TEXT.builderAiButton} {generating ? <LoaderCircle /> : <Sparkles />}</Button></section>}
+    {mode === 'ai' && <section className={`builder-ai ${aiPlanReady ? 'has-plan' : ''}`}><h2>{FRONT_TEXT.builderAiOption}</h2>{aiPlanReady ? <><button type="button" className="builder-back builder-ai-regenerate" onClick={() => { setAiPlanReady(false); setPrompt('') }}><span aria-hidden="true">←</span>{FRONT_TEXT.builderAiOtherPlan}</button><label className="input-label builder-field-label builder-ai-title">{FRONT_TEXT.text081}<input value={title} onChange={(event) => setTitle(event.target.value)} /></label><textarea className="builder-description builder-ai-result" aria-label={FRONT_TEXT.text082} value={description} readOnly /><Button disabled={saving} onClick={save}>{saving ? FRONT_TEXT.text156 : FRONT_TEXT.text209} <Check /></Button></> : <><label className="input-label">{FRONT_TEXT.builderAiLabel}<textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} placeholder={FRONT_TEXT.builderAiPlaceholder} /></label><Button disabled={generating || !prompt.trim()} onClick={generateWithAi}>{generating ? FRONT_TEXT.builderAiLoading : FRONT_TEXT.builderAiButton} {generating ? <LoaderCircle /> : <Sparkles />}</Button></>}</section>}
     {initialTraining && trainingFields}
     {notice && <p className={notice.includes(FRONT_TEXT.text177) ? 'api-success' : 'api-error'}>{notice}</p>}{notice.includes(FRONT_TEXT.text155) && <button className="auth-inline" onClick={onLogin}>{FRONT_TEXT.text031}</button>}
     {(mode === 'videos' || mode === 'manual' || initialTraining) && <Button disabled={saving} onClick={save}>{saving ? FRONT_TEXT.text156 : initialTraining ? FRONT_TEXT.text208 : FRONT_TEXT.text209} <Check /></Button>}

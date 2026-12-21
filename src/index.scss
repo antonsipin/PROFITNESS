@@ -91,8 +91,10 @@ $border: #e8e8e8;
 .builder-page.builder-mode-videos .builder-exercise-picker, .builder-page.builder-mode-manual .builder-manual, .builder-page.builder-mode-ai .builder-ai { width: 100%; max-width: 680px; margin-inline: auto; }
 .builder-page.builder-mode-videos .builder-exercise-picker h2, .builder-page.builder-mode-manual .builder-manual h2, .builder-page.builder-mode-ai .builder-ai h2 { margin-bottom: 22px; color: #fff; font-size: 24px; }
 .builder-page.builder-mode-videos .input-label, .builder-page.builder-mode-manual .input-label, .builder-page.builder-mode-ai .input-label { display: block; margin: 0 0 18px; color: #c9c9cb; font-weight: 700; }
-.builder-page.builder-mode-manual .builder-field-label, .builder-page.builder-mode-ai .builder-field-label { color: #c9c9cb !important; }
-.builder-page.builder-mode-videos .input-label select, .builder-page.builder-mode-manual input, .builder-page.builder-mode-manual .builder-description, .builder-page.builder-mode-ai textarea { border: 1px solid #414146; border-radius: 8px; background: #252528; color: #fff; }
+.builder-page.builder-mode-videos .builder-field-label, .builder-page.builder-mode-manual .builder-field-label, .builder-page.builder-mode-ai .builder-field-label { color: #c9c9cb !important; }
+.builder-page.builder-mode-videos .input-label input, .builder-page.builder-mode-videos .input-label select, .builder-page.builder-mode-manual input, .builder-page.builder-mode-manual .builder-description, .builder-page.builder-mode-ai textarea { border: 1px solid #414146; border-radius: 8px; background: #252528; color: #fff; }
+.builder-page.builder-mode-ai .builder-ai-title input { display: block; width: 100%; margin-top: 8px; padding: 13px; border: 1px solid #414146; border-radius: 8px; background: #252528; color: #fff; }
+.builder-page.builder-mode-videos .input-label input { display: block; width: 100%; margin-top: 8px; padding: 13px; }
 .builder-page.builder-mode-videos .input-label select { margin-top: 8px; }
 .builder-page.builder-mode-manual input, .builder-page.builder-mode-manual .builder-description, .builder-page.builder-mode-ai textarea { width: 100%; margin-top: 8px; padding: 13px; }
 .builder-page.builder-mode-videos .builder-exercise-list { max-height: 46vh; margin-top: 14px; padding-right: 4px; }
@@ -104,6 +106,8 @@ $border: #e8e8e8;
 .builder-exercise-list { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; > button { display: grid; grid-template-columns: 52px 1fr 20px; align-items: center; gap: 9px; padding: 6px; border: 1px solid $border; background: white; text-align: left; cursor: pointer; img { width: 52px; height: 48px; object-fit: cover; } span { display: grid; gap: 4px; } b { font-size: 12px; } small { color: $muted; font-size: 10.4px; } > svg { width: 16px; color: $red; } } }
 .builder-selected { margin: 4px 0 8px; color: $red; font-size: 12.6px; font-weight: 700; }
 .builder-ai textarea { width: 100%; min-height: 92px; padding: 12px; border: 1px solid $border; resize: vertical; font-size: 13.8px; outline: 0; &:focus { border-color: $red; } }
+.builder-mode-ai .builder-ai.has-plan { min-height: calc(100dvh - 280px); display: flex; flex-direction: column; }
+.builder-mode-ai .builder-ai-result { flex: 1; min-height: 300px; height: auto; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   .home-hero, .hero-strip, .login-visual, .workout-video, .program-summary, .muscle-visual { animation: none; }
 }
@@ -256,6 +260,7 @@ $border: #e8e8e8;
     > p { margin: 0 0 19px; color: #c4c4c8; font-size: 12px; line-height: 1.6; white-space: pre-wrap; }
     h3 { margin: 0 0 10px; color: #aaa; font: 700 10px 'Manrope'; letter-spacing: 1px; }
   }
+  .my-training-content { display: grid; gap: 8px; margin: 12px 0 20px; .plan-line { display: flex; align-items: flex-start; gap: 9px; color: #d2d2d5; font-size: 14px; font-weight: 600; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; } .plan-heading { margin-top: 6px; color: #fff; font-size: 16px; font-weight: 800; } .plan-exercise { padding: 10px 11px; border: 1px solid #393a40; border-radius: 8px; background: #222329; color: #fff; font-size: 14px; font-weight: 800; svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: $red; } } }
   .my-training-exercises { display: grid; gap: 8px; button { min-height: 58px; padding: 8px 10px; display: grid; grid-template-columns: 24px 42px 1fr auto; align-items: center; gap: 7px; border: 1px solid #37383f; border-radius: 8px; background: #222329; color: white; text-align: left; > svg { width: 18px; color: $red; } .my-exercise-image { width: 42px; height: 42px; border-radius: 5px; background: #fff; object-fit: cover; } strong { overflow: hidden; font: 600 13px 'Oswald'; text-overflow: ellipsis; } .my-exercise-index { color: #777; font: 600 10px 'Oswald'; } .my-exercise-start { display: flex; align-items: center; gap: 5px; color: #ff6a70; font-size: 9.2px; font-weight: 800; } &:active { border-color: $red; background: #30191b; } } }
 }
 

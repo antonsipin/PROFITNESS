@@ -67,7 +67,13 @@ export function MyTrainingsSection({ authenticated, onLogin, onCreate, onBack, o
       : isLoading ? <p className="intro">{FRONT_TEXT.text034}</p>
       : isError ? <EmptyState icon={<Dumbbell />}>{FRONT_TEXT.text035}</EmptyState>
       : !trainings.length ? <EmptyState icon={<Dumbbell />}>{FRONT_TEXT.text037}</EmptyState>
-      : opened ? <section className="my-training-detail"><h2>{opened.title}</h2><p>{opened.content || FRONT_TEXT.text160}</p><h3>{FRONT_TEXT.text038}</h3><div className="my-training-exercises">{planExerciseNames(opened.content, opened.title).map((name, index) => {
+      : opened ? <section className="my-training-detail"><h2>{opened.title}</h2><div className="my-training-content">{(opened.content || FRONT_TEXT.text160).split(/\r?\n/).filter((line) => line.trim()).map((rawLine, index) => {
+        const trimmed = rawLine.trim()
+        const isHeading = /^\*\*.+\*\*$/.test(trimmed)
+        const isExercise = /^(?:[•▪-]|\d+[.)])\s*/.test(trimmed)
+        const cleanLine = trimmed.replace(/\*\*/g, '').replace(/__/g, '').replace(/^(?:[•▪-]|\d+[.)])\s*/, '').trim()
+        return <div key={`plan-line-${index}`} className={`plan-line ${isHeading ? 'plan-heading' : ''} ${isExercise ? 'plan-exercise' : ''}`}>{isExercise && <Dumbbell aria-hidden="true" />}<span>{cleanLine}</span></div>
+      })}</div><h3>{FRONT_TEXT.text038}</h3><div className="my-training-exercises">{planExerciseNames(opened.content, opened.title).map((name, index) => {
         const exercise = exerciseCatalog.data?.find((item) => item.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase())
         const fallback: Exercise = { id: `custom-${opened.id}-${index}`, name, muscleGroup: opened.title, duration: 5, calories: 35, videoAvailable: false }
         return <button key={`${opened.id}-${index}`} onClick={() => onStartExercise(exercise ?? fallback)}><span className="my-exercise-index">{String(index + 1).padStart(2, '0')}</span>{exercise?.animationUrl || exercise?.image ? <img className="my-exercise-image" src={exercise.animationUrl || exercise.image} alt="" loading="lazy" /> : <Dumbbell />}<strong>{name}</strong><span className="my-exercise-start">{FRONT_TEXT.text039}{' '}<Play size={14} /></span></button>
