@@ -1,0 +1,1 @@
+ALTER TABLE "User" ADD COLUMN "searchVisible" BOOLEAN NOT NULL DEFAULT false;

@@ -50,6 +50,7 @@ export function MyTrainingsSection({ authenticated, onLogin, onCreate, onBack, o
   const exerciseCatalog = useExercises()
   const completeTraining = useCompleteCustomTraining()
   const [opened, setOpened] = useState<CustomTraining | null>(null)
+  const [checkedExercises, setCheckedExercises] = useState<Record<string, boolean>>({})
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null)
   const finish = async (training: CustomTraining) => {
     const duration = Math.max(5, planExerciseNames(training.content, training.title).length * 5)
@@ -72,7 +73,8 @@ export function MyTrainingsSection({ authenticated, onLogin, onCreate, onBack, o
         const isHeading = /^\*\*.+\*\*$/.test(trimmed)
         const isExercise = /^(?:[•▪-]|\d+[.)])\s*/.test(trimmed)
         const cleanLine = trimmed.replace(/\*\*/g, '').replace(/__/g, '').replace(/^(?:[•▪-]|\d+[.)])\s*/, '').trim()
-        return <div key={`plan-line-${index}`} className={`plan-line ${isHeading ? 'plan-heading' : ''} ${isExercise ? 'plan-exercise' : ''}`}>{isExercise && <Dumbbell aria-hidden="true" />}<span>{cleanLine}</span></div>
+        const checkboxKey = `${opened.id}:${index}`
+        return <div key={`plan-line-${index}`} className={`plan-line ${isHeading ? 'plan-heading' : ''} ${isExercise ? 'plan-exercise' : ''}`}>{isExercise && <input className="plan-exercise-checkbox" type="checkbox" checked={Boolean(checkedExercises[checkboxKey])} aria-label={cleanLine} onChange={(event) => setCheckedExercises((current) => ({ ...current, [checkboxKey]: event.target.checked }))} />}<span className={isExercise && checkedExercises[checkboxKey] ? 'completed' : ''}>{cleanLine}</span></div>
       })}</div><h3>{FRONT_TEXT.text038}</h3><div className="my-training-exercises">{planExerciseNames(opened.content, opened.title).map((name, index) => {
         const exercise = exerciseCatalog.data?.find((item) => item.name.trim().toLocaleLowerCase() === name.trim().toLocaleLowerCase())
         const fallback: Exercise = { id: `custom-${opened.id}-${index}`, name, muscleGroup: opened.title, duration: 5, calories: 35, videoAvailable: false }

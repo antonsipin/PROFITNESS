@@ -123,7 +123,7 @@ export class AppService {
     const cached = await this.redis.get<Record<string, unknown>>(cacheKey)
     if (cached) return cached
     const user = userId ? await this.prisma.user.findUnique({ where: { id: userId } }) : DEMO_USER_ID ? await this.prisma.user.findUnique({ where: { id: DEMO_USER_ID } }) : await this.prisma.user.findFirst()
-    if (!user) return { id: 'demo', fullName: BACKEND_TEXT.text021, email: 'anna@example.com', gender: '', avatarUrl: null, height: 0, weight: 0, age: 0, level: 'prepared' }
+    if (!user) return { id: 'demo', fullName: BACKEND_TEXT.text021, email: 'anna@example.com', gender: '', avatarUrl: null, height: 0, weight: 0, age: 0, level: 'prepared', role: 'athlete', searchVisible: false }
     const result = this.toProfile(user)
     await this.redis.set(cacheKey, result)
     return result
@@ -131,7 +131,9 @@ export class AppService {
 
   async updateProfile(data: Record<string, unknown>, userId?: string) {
     const user = await this.resolveUser(userId)
-    const result = await this.prisma.user.update({ where: { id: user.id }, data: this.profileData(data) })
+    const profileData = this.profileData(data)
+    if (user.role === 'administrator') delete profileData.role
+    const result = await this.prisma.user.update({ where: { id: user.id }, data: profileData })
     if (typeof data.weight === 'number' && Number.isFinite(data.weight) && data.weight > 0) {
       await this.prisma.weightEntry.create({ data: { userId: user.id, weight: data.weight } })
     }
@@ -549,11 +551,13 @@ export class AppService {
     if (typeof data.weight === 'number' && Number.isFinite(data.weight)) update.weight = data.weight
     if (typeof data.age === 'number' && Number.isInteger(data.age)) update.age = data.age
     if (data.level === 'beginner' || data.level === 'prepared' || data.level === 'pro') update.level = data.level
+    if (data.role === 'athlete' || data.role === 'trainer') update.role = data.role
+    if (typeof data.searchVisible === 'boolean') update.searchVisible = data.searchVisible
     return update
   }
 
-  private toProfile(user: { id: string; fullName: string; email: string | null; gender: string; avatarUrl: string | null; height: number; weight: number; age: number; level: string }) {
-    const { id, fullName, email, gender, avatarUrl, height, weight, age, level } = user
-    return { id, fullName, email: email ?? '', gender, avatarUrl: avatarUrl ?? null, height, weight, age, level }
+  private toProfile(user: { id: string; fullName: string; email: string | null; gender: string; avatarUrl: string | null; height: number; weight: number; age: number; level: string; role: string; searchVisible: boolean }) {
+    const { id, fullName, email, gender, avatarUrl, height, weight, age, level, role, searchVisible } = user
+    return { id, fullName, email: email ?? '', gender, avatarUrl: avatarUrl ?? null, height, weight, age, level, role, searchVisible }
   }
 }

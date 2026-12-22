@@ -132,6 +132,8 @@ export const FRONT_TEXT = {
   weightChangeNone: "Изменение веса: 0,00 кг за период",
   profileWeightChartLabel: "Динамика веса за последние месяцы",
   profileTrainingLevel: "Уровень подготовки",
+  profileTrainerCheckbox: "Я тренер",
+  profileSearchVisibleCheckbox: "Сделать мой профиль видимым в поиске",
   progressWeightMeasuredLegend: "Измеренный вес",
   progressWeightProjectedLegend: "Расчётный вес",
   progressWeightMeasuredPoint: (weight: string, date: string) => `Измеренный вес: ${weight} кг, ${date}`,

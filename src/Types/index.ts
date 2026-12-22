@@ -1,11 +1,12 @@
 export type TrainingLevel = 'beginner' | 'prepared' | 'pro'
+export type UserRole = 'athlete' | 'trainer' | 'administrator'
 export type Screen = 'home' | 'profile' | 'level' | 'training' | 'exercises' | 'workout' | 'create' | 'premium' | 'progress' | 'feed' | 'login'
 export type Group = 'Все тело' | 'Грудь' | 'Спина' | 'Ноги' | 'Руки' | 'Пресс' | 'Плечи' | 'Предплечья' | 'Икры' | 'Шея' | 'Кардио'
 export type FeedReaction = string
 
 export interface UserProfile {
   id: string; fullName: string; email: string; gender: string; avatarUrl: string | null
-  height: number; weight: number; age: number; level: TrainingLevel
+  height: number; weight: number; age: number; level: TrainingLevel; role: UserRole; searchVisible: boolean
 }
 export interface TrainingDay { day: number; registeredAt: string }
 export interface AuthResponse { accessToken: string; refreshToken: string; user: UserProfile }

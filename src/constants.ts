@@ -1,5 +1,5 @@
-import type { FeedReaction, Group, TrainingLevel } from './Types'
-export type { Group, Screen, TrainingLevel } from './Types'
+import type { FeedReaction, Group, TrainingLevel, UserRole } from './Types'
+export type { Group, Screen, TrainingLevel, UserRole } from './Types'
 
 export const API_URL = import.meta.env.VITE_API_URL
 export const HERO_IMAGE = '/images/gym-hero.png'
@@ -19,6 +19,7 @@ export const TRAINING_LEVELS: { value: TrainingLevel; label: string }[] = [
   { value: 'pro', label: 'Профи' },
 ]
 export const TRAINING_LEVEL_NAMES: Record<TrainingLevel, string> = { beginner: 'Начинающий', prepared: 'Подготовленный', pro: 'Профи' }
+export const USER_ROLE_NAMES: Record<UserRole, string> = { athlete: 'Спортсмен', trainer: 'Тренер', administrator: 'Администратор' }
 export const LEVEL_CHOICES: { value: TrainingLevel; name: string; text: string }[] = [
   { value: 'beginner', name: 'Начинающий', text: 'Только начинаю тренироваться' },
   { value: 'prepared', name: 'Подготовленный', text: 'Занимаюсь регулярно' },
