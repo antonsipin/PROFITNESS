@@ -14,7 +14,7 @@ import { FeedGateway } from '../../gateways/feed.gateway'
 import { ObjectStorageService } from '../infrastructure/object-storage.service'
 import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
 @Injectable()
 export class AppService {
@@ -176,12 +176,7 @@ export class AppService {
   private async listExerciseDbGroup(group: string, bodyPart: string) {
     const cacheKey = `${EXERCISE_DB_CACHE_PREFIX}${bodyPart}${EXERCISE_DB_CACHE_SUFFIX}`
     const cached = await this.redis.get<unknown[]>(cacheKey)
-    if (cached) return cached
-    if (group === BACKEND_TEXT.text024) {
-      const previousPressCache = await this.redis.get<unknown[]>(EXERCISE_DB_PREVIOUS_PRESS_CACHE_KEY)
-      if (previousPressCache) return previousPressCache
-    }
-
+    if (cached) return this.applyExerciseAnimationOverrides(cached as Array<{ name?: string; image?: string; animationUrl?: string }>)
     const records: unknown[] = []
     const url = new URL(EXERCISE_DB_API_URL)
     url.searchParams.set(EXERCISE_DB_QUERY.limitParameter, EXERCISE_DB_QUERY.limit)
@@ -235,7 +230,45 @@ export class AppService {
       return this.fallbackExercises(group)
     }
     await this.redis.set(cacheKey, localized, 86400)
-    return localized
+    return this.applyExerciseAnimationOverrides(localized)
+  }
+
+  private async applyExerciseAnimationOverrides<T extends { name?: string; image?: string; animationUrl?: string }>(exercises: T[]) {
+    return Promise.all(exercises.map(async (exercise) => {
+      if (!exercise.name) return exercise
+      const key = `exercise-animation-alternative:${createHash('sha256').update(exercise.name.toLocaleLowerCase()).digest('hex')}`
+      const imageUrl = await this.redis.get<string>(key)
+      return imageUrl ? { ...exercise, image: imageUrl, animationUrl: imageUrl } : exercise
+    }))
+  }
+
+  async findExerciseAnimationFallback(exerciseName: string, failedUrl: string) {
+    const cacheKey = `exercise-animation-alternative:${createHash('sha256').update(exerciseName.toLocaleLowerCase()).digest('hex')}`
+    const cached = await this.redis.get<string>(cacheKey)
+    if (cached && cached !== failedUrl) return { url: cached }
+    try {
+      const text = await this.generateWithGigaChat(
+        'Найди в открытых каталогах прямые ссылки на медиа, соответствующее упражнению. Подойдут GIF-анимация или статичное фото (JPEG, PNG, WebP). Не придумывай URL. Ответь только URL-ами по одному на строку, максимум 8.',
+        `Найди альтернативное медиа, точно показывающее упражнение «${exerciseName}». Сначала ищи GIF-анимацию, затем фото. Не возвращай эту ссылку: ${failedUrl}. Ищи ExerciseDB, wger и другие открытые каталоги упражнений.`,
+        0.1,
+        700,
+      )
+      const candidates = [...new Set(text.match(/https:\/\/[^\s<>"']+/g)?.map((url) => url.replace(/[),.;]+$/, '')) ?? [])]
+        .filter((url) => url !== failedUrl)
+      for (const url of candidates) {
+        try {
+          const response = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) })
+          const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+          if (!response.ok || !contentType.startsWith('image/') || !/(gif|jpeg|png|webp)/.test(contentType)) continue
+          await response.body?.cancel()
+          await this.redis.set(cacheKey, url, 60 * 60 * 24 * 30)
+          return { url }
+        } catch { /* Try the next GigaChat result. */ }
+      }
+    } catch (error) {
+      console.warn('[exercises] GigaChat alternate GIF lookup failed', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+    }
+    return { url: null }
   }
 
   private async fallbackExercises(group: string) {
@@ -308,8 +341,16 @@ export class AppService {
         const name = result.items[batchIndex]?.name?.trim()
         const instructions = result.items[batchIndex]?.instructions
         if (!name) throw new ServiceUnavailableException(BACKEND_TEXT.text027)
+        // Cyrillic Russian is required. Explicit Ukrainian letters and unlocalized
+        // Latin exercise names indicate the model ignored the ru-RU instruction.
+        if (/[іїєґ]/i.test(name) || !/[а-яё]/i.test(name) || /\b[a-z]{2,}\b/i.test(name)) {
+          throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+        }
         if (!Array.isArray(instructions) || instructions.length !== items[index].instructions.length || instructions.some((line) => typeof line !== 'string' || !line.trim())) {
           throw new ServiceUnavailableException(BACKEND_TEXT.text028)
+        }
+        if (instructions.some((line) => /[іїєґ]/i.test(line) || !/[а-яё]/i.test(line) || /\b[a-z]{2,}\b/i.test(line))) {
+          throw new ServiceUnavailableException(BACKEND_TEXT.text026)
         }
         const nameOverrides: Record<string, string> = {
           'plank power point': BACKEND_TEXT.text029,

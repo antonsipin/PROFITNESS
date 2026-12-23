@@ -39,7 +39,10 @@ export function ExercisesScreen({ group, level, onMenu, back, start, authenticat
       queryKey: queryKeys.exercises(name),
       queryFn: () => trainingApi.listExercises(name),
       enabled: isWholeBody,
-      staleTime: 5 * 60 * 1000,
+      // Exercise screens unmount while a workout is open. Refresh on return
+      // instead of showing cached results from before the Russian-only fix.
+      staleTime: 0,
+      refetchOnMount: 'always',
     })),
   })
   const { data: trainingDay } = useTrainingDay(authenticated, userId)

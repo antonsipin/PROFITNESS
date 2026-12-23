@@ -6,7 +6,9 @@ import { API_POLL_INTERVALS } from '../constants'
 export const queryKeys = {
   health: ['health'] as const,
   profile: ['profile'] as const,
-  exercises: (group?: string) => ['exercises', group] as const,
+  // Version the client cache with the Russian-only catalog contract so older
+  // translations (including Ukrainian API results) cannot be reused in-session.
+  exercises: (group?: string) => ['exercises', group, 'ru-v4'] as const,
   trainingDay: (userId?: string) => ['training-day', userId] as const,
   customTrainings: ['custom-trainings'] as const,
   exerciseVideos: (name: string, offset = 0) => ['exercise-videos', name, offset] as const,
@@ -61,7 +63,7 @@ export function useProfile(enabled = true) {
 }
 
 export function useExercises(group?: string) {
-  return useQuery({ queryKey: queryKeys.exercises(group), queryFn: () => trainingApi.listExercises(group) })
+  return useQuery({ queryKey: queryKeys.exercises(group), queryFn: () => trainingApi.listExercises(group), refetchOnMount: 'always' })
 }
 
 export function useTrainingDay(enabled = true, userId?: string) {

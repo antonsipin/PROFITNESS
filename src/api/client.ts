@@ -6,6 +6,9 @@ export type { AuthResponse, ApiHealth, ChatMessage, CustomTraining, Exercise, Ex
 
 export const API_ORIGIN = new URL(API_URL).origin
 export const getMediaUrl = (path: string) => new URL(path, `${API_ORIGIN}/`).toString()
+// The catalog UI is Russian-only. Reject stale/mislocalized upstream records
+// (especially Ukrainian ExerciseDB cache entries) rather than leaking them into the UI.
+const isRussianExerciseName = (name: string) => /[а-яё]/i.test(name) && !/[іїєґ]/i.test(name) && !/\b[a-z]{2,}\b/i.test(name)
 export const getExerciseMediaFallbackUrl = (url?: string) => {
   if (!url) return undefined
   try {
@@ -99,8 +102,10 @@ export const trainingApi = {
   getTrainingDay: () => api.request<TrainingDay>(API_ROUTES.trainingDay),
   listExercises: async (muscleGroup?: string) => {
     const exercises = await api.request<Exercise[]>(`${API_ROUTES.exercises}${muscleGroup ? `?muscleGroup=${encodeURIComponent(muscleGroup)}` : ''}`)
-    return exercises.map((exercise) => ({
+    return exercises.filter((exercise) => isRussianExerciseName(exercise.name)).map((exercise) => ({
       ...exercise,
+      // Never render untranslated instructions from an upstream catalog.
+      instructions: exercise.instructions?.every(isRussianExerciseName) ? exercise.instructions : [],
       // Keep ExerciseDB GIFs on their original URL; image proxies can flatten animation to one frame.
       image: exercise.image,
       animationUrl: exercise.animationUrl,
@@ -119,6 +124,8 @@ export const trainingApi = {
     api.request(API_ROUTES.completeTraining, { method: 'POST', body: JSON.stringify({ exerciseId, duration, title }) }),
   listVideos: (exerciseName: string, offset = 0, search = '') =>
     api.request<ExerciseVideosResponse>(`${API_ROUTES.exerciseVideos}?exerciseName=${encodeURIComponent(exerciseName)}&offset=${offset}${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+  findAnimationFallback: (exerciseName: string, failedUrl: string) =>
+    api.request<{ url: string | null }>(API_ROUTES.exerciseAnimationFallback, { method: 'POST', body: JSON.stringify({ exerciseName, failedUrl }) }),
 }
 
 export const progressApi = {

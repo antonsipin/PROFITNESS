@@ -39,6 +39,8 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
   const exerciseCatalog = useExercises()
   const catalogExercise = exerciseCatalog.data?.find((item) => item.name.trim().toLocaleLowerCase() === exercise.name.trim().toLocaleLowerCase())
   const exerciseAnimation = exercise.animationUrl ?? catalogExercise?.animationUrl
+  const exerciseAnimationSource = getExerciseMediaFallbackUrl(exerciseAnimation) ?? exerciseAnimation
+  const exerciseImageFallbacks = [...new Set([exercise.image, exerciseAnimation, HERO_IMAGE].filter((url): url is string => Boolean(url && url !== exerciseAnimationSource)))]
   const videos = useExerciseVideos(exercise.videoAvailable === false || exerciseAnimation ? '' : exercise.name)
 
   useEffect(() => {
@@ -72,6 +74,29 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     const id = window.setTimeout(() => setSeconds((s) => Math.max(0, s - 1)), 1000)
     return () => window.clearTimeout(id)
   }, [running, seconds])
+  const handleExerciseAnimationError = async (event: React.SyntheticEvent<HTMLImageElement>) => {
+    const image = event.currentTarget
+    image.closest('.exercisedb-demo')?.classList.add('is-fallback')
+    if (image.dataset.gigachatTried !== 'true') {
+      image.dataset.gigachatTried = 'true'
+      try {
+        const result = await trainingApi.findAnimationFallback(exercise.name, image.currentSrc || image.src)
+        if (result.url) {
+          image.src = result.url
+          void queryClient.invalidateQueries({ queryKey: ['exercises'] })
+          return
+        }
+      } catch { /* Continue with the per-exercise image and final visual fallback. */ }
+    }
+    const nextFallback = Number(image.dataset.fallbackIndex ?? 0)
+    if (nextFallback < exerciseImageFallbacks.length) {
+      image.dataset.fallbackIndex = String(nextFallback + 1)
+      image.src = exerciseImageFallbacks[nextFallback]
+    } else {
+      image.onerror = null
+      image.alt = FRONT_TEXT.exerciseAnimationAlt(exercise.name)
+    }
+  }
   useEffect(() => {
     if (seconds !== 0 || !authenticated) return
     trainingApi.complete(exercise.id, duration / 60, exercise.name).then(() => {
@@ -84,7 +109,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
     <section className="reference-card">
       <header><h1>{exercise.videoAvailable === false ? FRONT_TEXT.text135 : FRONT_TEXT.text173}</h1>{exercise.videoAvailable === false && <p>{FRONT_TEXT.text052}</p>}</header>
       <div className="phone-workout">
-         {exerciseAnimation && <div className="exercisedb-demo"><img src={exerciseAnimation} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} onError={(event) => { const fallback = getExerciseMediaFallbackUrl(exerciseAnimation); if (fallback && event.currentTarget.src !== fallback) event.currentTarget.src = fallback }} /><small>{FRONT_TEXT.text053}</small></div>}
+         {exerciseAnimation && <div className="exercisedb-demo"><img src={exerciseAnimationSource} alt={FRONT_TEXT.exerciseAnimationAlt(exercise.name)} onError={handleExerciseAnimationError} /><small>{FRONT_TEXT.text053}</small></div>}
         {exercise.videoAvailable !== false && (activeVideo && videoStarted
           ? <div className="wger-player">{activeVideo.provider === 'youtube'
             ? <iframe key={activeVideo.url} className="wger-video" src={`${activeVideo.url}?autoplay=1&controls=1`} title={FRONT_TEXT.exerciseVideoTitle(activeVideo.exerciseName)} allow="autoplay; encrypted-media; picture-in-picture; web-share" allowFullScreen />
@@ -93,7 +118,7 @@ export function WorkoutScreen({ exercise, level, back, authenticated, onLogin }:
         {exercise.videoAvailable !== false && activeVideo && <div className="wger-attribution"><strong>{exercise.name}</strong><small>{FRONT_TEXT.text054}{' '}{activeVideo.author} · <a href={activeVideo.licenseUrl} target="_blank" rel="noreferrer">{activeVideo.licenseName}</a></small><a href={activeVideo.exerciseUrl} target="_blank" rel="noreferrer">{FRONT_TEXT.text055}</a></div>}
         {exercise.videoAvailable !== false && videos.isError && <p className="api-error">{FRONT_ERRORS.exerciseVideo}</p>}
          {exercise.videoAvailable !== false && videos.data?.matched && videos.data.videos.length > 1 && <div className="wger-video-list matched-videos">{videos.data.videos.map((item, index) => <button key={item.id} className={activeVideo?.id === item.id ? 'selected' : ''} onClick={() => { setActiveVideo(item); setVideoStarted(false) }}><Play size={14} /><span>{FRONT_TEXT.text057}{' '}{index + 1}</span><small>{item.duration ? FRONT_TEXT.videoDuration(Math.round(item.duration)) : FRONT_TEXT.text057}</small></button>)}</div>}
-         <main className="timer-area"><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</strong>
+          <main className={`timer-area${exercise.instructions?.length ? ' has-instructions' : ''}`}><h2>{exercise.name}</h2>{exercise.instructions?.length ? <ol className="exercise-instructions">{exercise.instructions.slice(0, 5).map((instruction, index) => <li key={`${index}-${instruction}`}>{instruction}</li>)}</ol> : null}<strong className="digital-time">{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</strong>
           <Button onClick={() => { if (running) { setRunning(false); return } if (seconds === 0) { setSeconds(duration); setCompletion(''); sessionStartedAt.current = Date.now() } else sessionStartedAt.current ??= Date.now() - Math.max(0, duration - seconds) * 1000; setRunning(true) }}>{running ? FRONT_TEXT.text175 : seconds === 0 ? FRONT_TEXT.text176 : FRONT_TEXT.text039} {seconds === 0 ? <Check /> : running ? <Pause /> : <Play />}</Button>
           {completion && <p className={completion.includes(FRONT_TEXT.text177) ? 'api-success' : 'api-error'}>{completion}</p>}
           {seconds === 0 && !authenticated && <button className="auth-inline" onClick={onLogin}>{FRONT_TEXT.text059}</button>}

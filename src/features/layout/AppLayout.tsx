@@ -13,7 +13,7 @@ import { useChatHistory, useProfile, useSendMessage } from '../../api/hooks'
 import { TRAINING_LEVEL_NAMES } from '../../constants'
 import type { Screen } from '../../Types'
 import type { UserProfile } from '../../Types'
-import { Activity, BarChart3, ChevronRight, CircleUserRound, Dumbbell, LogOut, PencilLine, Send, Sparkles, Star, Trophy, UserRound, X } from 'lucide-react'
+import { Activity, Bell, BarChart3, ChevronRight, CircleUserRound, Dumbbell, LifeBuoy, LogOut, PencilLine, Send, Sparkles, Star, Trophy, UserPlus, UserRound, Users, X } from 'lucide-react'
 
 
 export function BottomTabs({ active, navigate, authenticated, isMyTrainings, onTraining, onMyTrainings }: { active: Screen; navigate: (screen: Screen) => void; authenticated: boolean; isMyTrainings: boolean; onTraining: () => void; onMyTrainings: () => void }) {
@@ -33,20 +33,25 @@ export function SidePanel({ open, close, navigate, logout, authenticated, user, 
   const name = currentUser?.fullName ?? (!authenticated ? FRONT_TEXT.text140 : profile.isLoading ? FRONT_TEXT.text139 : FRONT_ERRORS.profileUnavailable)
   const levels = TRAINING_LEVEL_NAMES
   const level = currentUser ? levels[currentUser.level] ?? currentUser.level : ''
-  const items: { label: string; screen: Screen; icon: ReactNode; action?: () => void }[] = [
+  const items: { label: string; screen?: Screen; icon: ReactNode; action?: () => void; disabled?: boolean }[] = [
     ...(authenticated ? [{ label: FRONT_TEXT.text141, screen: 'profile' as Screen, icon: <CircleUserRound /> }] : []),
     { label: FRONT_TEXT.text142, screen: 'level', icon: <Trophy /> },
     { label: FRONT_TEXT.text022, screen: 'training', icon: <Dumbbell /> },
     { label: FRONT_TEXT.text044, screen: 'training', icon: <Dumbbell />, action: onMyTrainings },
     { label: FRONT_TEXT.text025, screen: 'create', icon: <PencilLine /> },
     { label: FRONT_TEXT.text143, screen: 'premium', icon: <Star /> },
+    { label: FRONT_TEXT.drawerCommunity, icon: <Users />, disabled: true },
+    { label: FRONT_TEXT.drawerCoachingStaff, icon: <Dumbbell />, disabled: true },
+    { label: FRONT_TEXT.drawerNotifications, icon: <Bell />, disabled: true },
+    { label: FRONT_TEXT.drawerInviteFriend, icon: <UserPlus />, disabled: true },
+    { label: FRONT_TEXT.drawerSupport, icon: <LifeBuoy />, disabled: true },
   ]
   return <>
     <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={close} />
     <aside className={`side-panel ${open ? 'open' : ''}`}>
       <div className="drawer-top"><div className="brand"><Dumbbell size={18} /><span>{FRONT_TEXT.text001}</span></div><IconButton label={FRONT_TEXT.text144} onClick={close}><X /></IconButton></div>
       <button type="button" className={`drawer-profile ${authenticated ? '' : 'auth-link'}`} onClick={() => { if (!authenticated) { navigate('login'); close() } }}><UserAvatar user={currentUser} /><div><strong>{name}</strong>{authenticated && <span>{level}</span>}</div>{!authenticated && <ChevronRight />}</button>
-      <nav>{items.map((item) => <button key={item.label} onClick={() => { if (item.action) item.action(); else navigate(!authenticated && item.screen === 'profile' ? 'login' : item.screen); close() }}>{item.icon}<span>{item.label}</span><ChevronRight /></button>)}</nav>
+      <nav>{items.map((item) => <button type="button" key={item.label} disabled={item.disabled} onClick={() => { if (item.disabled) return; if (item.action) item.action(); else if (item.screen) navigate(!authenticated && item.screen === 'profile' ? 'login' : item.screen); close() }}>{item.icon}<span>{item.label}</span><ChevronRight /></button>)}</nav>
       {authenticated && <button className="logout" onClick={logout}><LogOut /><span>{FRONT_TEXT.text145}</span></button>}
     </aside>
   </>

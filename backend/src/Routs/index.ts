@@ -16,6 +16,7 @@ export const API_ROUTES = {
   exercises: 'exercises',
   exerciseVideos: 'exercise-videos',
   exerciseMedia: 'exercise-media/:fileName',
+  exerciseAnimationFallback: 'exercise-animation-fallback',
   customTrainings: 'trainings/custom',
   customTraining: 'trainings/custom/:id',
   completeCustomTraining: 'trainings/custom/:id/complete',

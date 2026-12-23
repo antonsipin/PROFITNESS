@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Header, Param, Query, ServiceUnavailableException, StreamableFile } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Get, Header, Param, Post, Query, ServiceUnavailableException, StreamableFile } from '@nestjs/common'
 import { API_ROUTES } from '../../Routs'
 import { EXERCISE_DB_MEDIA_PROXY_URL } from '../../constants'
 import { WgerService } from '../../services/exercises/wger.service'
@@ -12,6 +12,11 @@ export class ExercisesController {
   constructor(private readonly service: AppService, private readonly wger: WgerService) {}
 
   @Get(API_ROUTES.exercises) exercises(@Query('muscleGroup') group?: string) { return this.service.listExercises(group) }
+  @Post(API_ROUTES.exerciseAnimationFallback)
+  findExerciseAnimationFallback(@Body() body: { exerciseName?: string; failedUrl?: string }) {
+    if (typeof body.exerciseName !== 'string' || body.exerciseName.trim().length < 2 || body.exerciseName.length > 160) throw new BadRequestException()
+    return this.service.findExerciseAnimationFallback(body.exerciseName.trim(), typeof body.failedUrl === 'string' ? body.failedUrl : '')
+  }
   @Get(API_ROUTES.exerciseVideos) exerciseVideos(@Query('exerciseName') exerciseName = '', @Query('offset') offset?: string, @Query('search') search = '') {
     return this.wger.getVideos(exerciseName, Number(offset ?? 0), search)
   }

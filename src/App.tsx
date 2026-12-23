@@ -127,6 +127,6 @@ export default function App() {
     {content}
     <SidePanel open={drawer} close={() => setDrawer(false)} navigate={navigate} logout={logout} authenticated={authenticated} user={currentUser} onMyTrainings={openMyTrainings} />
     <ChatWidget onLogin={() => navigate('login')} />
-    {screen !== 'workout' && <BottomTabs active={screen} navigate={navigate} authenticated={authenticated} isMyTrainings={showMyTrainings} onTraining={openTraining} onMyTrainings={openMyTrainings} />}
+     <BottomTabs active={screen} navigate={navigate} authenticated={authenticated} isMyTrainings={showMyTrainings} onTraining={openTraining} onMyTrainings={openMyTrainings} />
   </div>
 }

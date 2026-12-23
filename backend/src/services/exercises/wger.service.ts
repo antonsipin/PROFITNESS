@@ -64,7 +64,8 @@ export class WgerService {
     const payload = await response.json() as { results?: Array<Record<string, unknown>> }
     const exercises = (payload.results ?? []).flatMap((item) => {
       const translations = Array.isArray(item.translations) ? item.translations as Array<Record<string, unknown>> : []
-      const translation = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.preferred) ?? translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.fallback) ?? translations[0]
+      // Do not use translations[0] or English/Ukrainian as a fallback: API output must be Russian.
+      const translation = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.preferred)
       const name = typeof translation?.name === 'string' ? translation.name.trim() : ''
       if (!name) return []
       const images = Array.isArray(item.images) ? item.images as Array<Record<string, unknown>> : []
