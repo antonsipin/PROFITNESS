@@ -1,0 +1,18 @@
+import { router } from 'expo-router'
+import { useState } from 'react'
+import { Alert, ImageBackground, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import { Button, Field, Page, colors } from '../../components/ui'
+import { forgotPassword, login, register } from '../../lib/api'
+import { AUTH_TEXT } from '../../text.constants'
+import { isEmailAddress } from '../../lib/email-validation'
+
+export default function LoginScreen() {
+  const [identifier, setIdentifier] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [mode, setMode] = useState<'login' | 'register'>('login')
+  const [fullName, setFullName] = useState('')
+  async function submit() { if (!isEmailAddress(identifier.trim())) { Alert.alert(AUTH_TEXT.invalidEmailTitle, AUTH_TEXT.invalidEmailMessage); return } setBusy(true); try { if (mode === 'register') await register(fullName.trim(), identifier.trim(), password); else await login(identifier.trim(), password); router.replace('/(tabs)/profile') } catch (error) { Alert.alert(mode === 'login' ? 'Не удалось войти' : 'Не удалось зарегистрироваться', error instanceof Error ? error.message : 'Проверьте подключение') } finally { setBusy(false) } }
+  async function recover() { if (!identifier.includes('@')) { Alert.alert('Восстановление пароля', 'Укажите email в поле выше.'); return } try { await forgotPassword(identifier.trim()); Alert.alert('Проверьте почту', 'Если аккаунт существует, мы отправили ссылку для восстановления.') } catch (error) { Alert.alert('Не удалось отправить письмо', error instanceof Error ? error.message : 'Попробуйте позже') } }
+  return <Page><ScrollView contentContainerStyle={{ paddingBottom: 20 }}><ImageBackground source={require('../../../assets/gym-hero.png')} resizeMode="cover" style={{ height: 344, justifyContent: 'flex-end', padding: 16 }}><View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(0,0,0,.18)' }} /><Text style={{ color: '#fff', fontSize: 35, lineHeight: 36, fontWeight: '900' }}>СИЛЬНЕЕ{ '\n' }КАЖДЫЙ ДЕНЬ</Text></ImageBackground><KeyboardAvoidingView style={{ padding: 18 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}><Text style={{ color: colors.red, fontSize: 20, fontWeight: '900', marginBottom: 7 }}>{mode === 'login' ? 'ВОЙТИ' : 'РЕГИСТРАЦИЯ'}</Text><Text style={{ color: colors.muted, fontSize: 12, marginBottom: 18 }}>Войди, чтобы сохранять тренировки и прогресс</Text>{mode === 'register' && <Field placeholder="Имя и фамилия" value={fullName} onChangeText={setFullName} />}<Field placeholder={AUTH_TEXT.emailPlaceholder} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} value={identifier} onChangeText={setIdentifier} /><Field placeholder="Пароль" secureTextEntry value={password} onChangeText={setPassword} /><Button title={busy ? 'ЗАГРУЗКА…' : mode === 'login' ? 'ВОЙТИ  ›' : 'СОЗДАТЬ АККАУНТ  ›'} disabled={busy || !isEmailAddress(identifier.trim()) || !password || (mode === 'register' && !fullName)} onPress={() => void submit()} /><Text onPress={() => setMode(mode === 'login' ? 'register' : 'login')} style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 15 }}>{mode === 'login' ? 'Нет аккаунта?  ' : 'Уже есть аккаунт?  '}<Text style={{ color: colors.red, fontWeight: '800' }}>{mode === 'login' ? 'Зарегистрироваться' : 'Войти'}</Text></Text>{mode === 'login' && <Text onPress={() => void recover()} style={{ color: colors.muted, fontSize: 12, textAlign: 'center', marginTop: 8 }}>Забыли пароль?  <Text style={{ color: colors.red, fontWeight: '800' }}>Восстановить пароль</Text></Text>}</KeyboardAvoidingView></ScrollView></Page>
+}
