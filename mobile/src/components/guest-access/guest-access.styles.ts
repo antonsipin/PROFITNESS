@@ -1,0 +1,6 @@
+// Extracted React Native styles for guest-access.tsx.
+export function getExtractedStyle0(...values: unknown[]): never { return { position: values[0], zIndex: values[1], left: values[2], right: values[3], top: values[4], bottom: values[5], height: values[6], alignItems: values[7], justifyContent: values[8], padding: values[9], backgroundColor: values[10] } as never }
+export function getExtractedStyle1(...values: unknown[]): never { return { width: values[0], maxWidth: values[1], alignItems: values[2], padding: values[3], borderWidth: values[4], borderColor: values[5], borderRadius: values[6], backgroundColor: values[7] } as never }
+export function getExtractedStyle2(...values: unknown[]): never { return { color: values[0], fontFamily: values[1], fontSize: values[2], fontWeight: values[3], textAlign: values[4], marginVertical: values[5] } as never }
+export function getExtractedStyle3(...values: unknown[]): never { return { minHeight: values[0], flexDirection: values[1], alignItems: values[2], justifyContent: values[3], gap: values[4], alignSelf: values[5], backgroundColor: values[6] } as never }
+export function getExtractedStyle4(...values: unknown[]): never { return { color: values[0], fontFamily: values[1], fontSize: values[2], fontWeight: values[3] } as never }

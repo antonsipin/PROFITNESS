@@ -43,9 +43,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - Move all calculations into separate functions in a separate file with utilities
 - Avoid introducing inline string literals for UI content or shared configuration in JSX/TSX; reference the existing constant or add a named constant in the appropriate constants file
 - Move string values ​​to a separate constants file
+- Move all constants from components to a separate file with constants
 - Move string URLs to the .env file
 - Move string error values ​​to the errors file
 - Keep user-facing text (headings, labels, button text, placeholders, errors, accessibility text, and captions) in the existing `src/text.constants.ts` / `src/errors.ts` constants. Add new strings there instead of writing them inline in React components
 - Reuse existing constants for domain labels and configuration values. Put shared static values (including display names, CSS style strings used by components, and asset mappings) in `src/constants.ts` rather than duplicating string literals across components
 - Keep authentication provider settings, credentials, and external service URLs in environment variables; do not hardcode them in application code
 - Add required variables and safe, non-secret examples to the relevant `.env.example` file. Never commit credentials or other secrets
+- Don't use inline styles; put your styles in a separate "styles" file next to the tsx file

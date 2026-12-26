@@ -11,6 +11,7 @@ export const ERROR_LOG_TEXT = {
   done: 'ГОТОВО',
   profileLink: 'Журнал ошибок',
   globalError: 'Неизвестная ошибка приложения',
+  defaultLoading: 'Загрузка…',
 } as const
 
 export const HOME_DRAWER_TEXT = {
@@ -31,6 +32,11 @@ export const CHAT_SCREEN_TEXT = {
   open: 'Открыть чат с тренером',
   close: 'Закрыть чат',
   badge: 'AI',
+  online: '● Онлайн',
+  messagePlaceholder: 'Напишите сообщение…',
+  sending: '…',
+  send: '➤',
+  sendErrorFallback: 'Не удалось отправить сообщение',
   guestWelcome: 'Спроси AI-тренера о программе, технике или восстановлении.',
 } as const
 
@@ -126,6 +132,28 @@ export const AUTH_TEXT = {
   emailPlaceholder: 'Email',
   invalidEmailTitle: 'Проверьте email',
   invalidEmailMessage: 'Введите корректный адрес электронной почты.',
+  loginErrorTitle: 'Не удалось войти',
+  registerErrorTitle: 'Не удалось зарегистрироваться',
+  recoverTitle: 'Восстановление пароля',
+  recoverNeedEmail: 'Укажите email в поле выше.',
+  recoverSentTitle: 'Проверьте почту',
+  recoverSent: 'Если аккаунт существует, мы отправили ссылку для восстановления.',
+  recoverErrorTitle: 'Не удалось отправить письмо',
+  recoverTryLater: 'Попробуйте позже',
+  hero: 'СИЛЬНЕЕ\nКАЖДЫЙ ДЕНЬ',
+  signIn: 'ВОЙТИ',
+  register: 'РЕГИСТРАЦИЯ',
+  intro: 'Войди, чтобы сохранять тренировки и прогресс',
+  fullNamePlaceholder: 'Имя и фамилия',
+  passwordPlaceholder: 'Пароль',
+  loading: 'ЗАГРУЗКА…',
+  createAccount: 'СОЗДАТЬ АККАУНТ  ›',
+  noAccount: 'Нет аккаунта?  ',
+  hasAccount: 'Уже есть аккаунт?  ',
+  registerAction: 'Зарегистрироваться',
+  signInAction: 'Войти',
+  forgotPassword: 'Забыли пароль?  ',
+  recoverAction: 'Восстановить пароль',
 } as const
 
 const trainingCardioGroup = 'Кардио'
@@ -180,6 +208,116 @@ export const PROGRESS_GUEST_TEXT = {
   weightHint: 'История изменения веса',
   latest: 'ПОСЛЕДНИЕ ТРЕНИРОВКИ',
   workoutPlaceholder: 'История тренировок появится после занятий',
+} as const
+
+export const PROGRESS_TEXT = {
+  loading: 'Собираем статистику…',
+  overall: 'Общая статистика',
+  workouts: 'ТРЕНИРОВОК',
+  minutes: 'МИНУТ',
+  weight: 'Вес',
+  noWeightHistory: 'Записи веса появятся здесь по мере обновления профиля.',
+  latest: 'ПОСЛЕДНИЕ ТРЕНИРОВКИ',
+  loginHint: 'Войдите, чтобы отслеживать прогресс.',
+  completedUnit: 'Завершена',
+  minutesUnit: 'мин',
+  kgUnit: 'кг',
+  noWorkouts: 'Завершённые тренировки появятся здесь.',
+  date: (value: string, short = false) => new Date(value).toLocaleDateString('ru-RU', short ? { day: '2-digit', month: '2-digit' } : undefined),
+} as const
+
+export const LOGIN_TEXT = {
+  hero: 'СИЛЬНЕЕ\nКАЖДЫЙ ДЕНЬ',
+  signIn: 'ВОЙТИ',
+  register: 'РЕГИСТРАЦИЯ',
+  intro: 'Войди, чтобы сохранять тренировки и прогресс',
+  fullName: 'Имя и фамилия',
+  password: 'Пароль',
+  loading: 'ЗАГРУЗКА…',
+  createAccount: 'СОЗДАТЬ АККАУНТ  ›',
+  noAccount: 'Нет аккаунта?  ',
+  hasAccount: 'Уже есть аккаунт?  ',
+  registerAction: 'Зарегистрироваться',
+  signInAction: 'Войти',
+  forgotPassword: 'Забыли пароль?  ',
+  recoverAction: 'Восстановить пароль',
+  recoverTitle: 'Восстановление пароля',
+  recoverNeedEmail: 'Укажите email в поле выше.',
+  recoverSentTitle: 'Проверьте почту',
+  recoverSent: 'Если аккаунт существует, мы отправили ссылку для восстановления.',
+} as const
+
+export const PREMIUM_TEXT = {
+  title: 'PRO FITNESS+',
+  description: 'Больше возможностей для системного прогресса.',
+  choosePlan: 'ВЫБЕРИ ПЛАН',
+  loading: 'ЗАГРУЗКА…',
+  checkoutTitle: 'Оформление подписки',
+  cancel: 'ОТМЕНА',
+} as const
+
+export const WORKOUT_TEXT = {
+  title: 'Тренировка',
+  subtitle: 'Выполняй в своём темпе',
+  pause: 'ПАУЗА Ⅱ',
+  resume: 'ПРОДОЛЖИТЬ ▶',
+  start: 'НАЧАТЬ ▶',
+  saving: 'СОХРАНЯЕМ…',
+  finishAndSave: 'ЗАВЕРШИТЬ И СОХРАНИТЬ',
+  completedTitle: 'Тренировка завершена',
+  saved: 'Результат сохранён в прогрессе.',
+  done: 'Отлично',
+  close: 'ЗАКРЫТЬ',
+  saveErrorTitle: 'Не удалось сохранить тренировку',
+} as const
+
+export const LEVEL_TEXT = {
+  sectionTitle: 'ВЫБРАТЬ УРОВЕНЬ',
+  heroEyebrow: 'ШАГ 1 ИЗ 2',
+  heroTitle: 'КАКАЯ У ТЕБЯ ПОДГОТОВКА?',
+  description: 'Мы подберём интенсивность и сложность упражнений под твой уровень.',
+  selectedLabel: 'ВЫБРАН УРОВЕНЬ ПОДГОТОВКИ',
+  saving: 'СОХРАНЯЕМ…',
+  saveAndContinue: 'СОХРАНИТЬ И ПРОДОЛЖИТЬ  ›',
+  errorTitle: 'Уровень подготовки',
+} as const
+
+export const LAYOUT_TEXT = {
+  training: 'Тренировка',
+  myTrainings: 'Мои тренировки',
+  progress: 'Прогресс',
+  feed: 'Лента',
+  home: 'Главная',
+  diagnostics: 'Журнал ошибок',
+  restartHint: 'Перезапустите приложение. Подробности доступны в профиле → журнал ошибок.',
+  chat: 'Написать тренеру',
+  chatRouteTitle: 'PRO FITNESS AI',
+} as const
+
+export const HOME_TEXT = {
+  profile: 'Профиль',
+  eyebrow: 'ТВОЯ ЛУЧШАЯ ФОРМА',
+  title: 'СИЛЬНЕЕ\nКАЖДЫЙ ДЕНЬ',
+  description: 'Персональные тренировки.\nРеальный результат.',
+  start: 'НАЧНИ ПРЯМО СЕЙЧАС',
+  actions: [
+    { title: 'ВЫБРАТЬ УРОВЕНЬ', caption: 'Определи свою подготовку', route: '/level' as const, highlighted: true },
+    { title: 'ВЫБРАТЬ ТРЕНИРОВКУ', caption: 'Найди идеальный комплекс', route: '/training' as const, highlighted: false },
+    { title: 'МОИ ТРЕНИРОВКИ', caption: 'Сохранённые планы', route: '/my-trainings' as const, highlighted: false },
+    { title: 'СОЗДАТЬ ТРЕНИРОВКУ', caption: 'Создай персональный план', route: '/create-training' as const, highlighted: false },
+  ],
+} as const
+
+export const EXERCISES_TEXT = {
+  defaultGroup: 'Все тело',
+  sectionTitle: 'ПОДБОРКА УПРАЖНЕНИЙ',
+  loading: 'Подбираем упражнения…',
+  minutes: 'мин',
+  calories: 'ккал',
+  errorFallback: 'Ошибка загрузки',
+  play: '▶',
+  clock: '◷',
+  next: '›',
 } as const
 
 export const CREATE_TRAINING_TEXT = {

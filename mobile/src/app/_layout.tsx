@@ -1,13 +1,17 @@
+import { BrandLogo } from '../components/ui/brand-logo/brand-logo'
+import { colors } from '../constants'
+import { getExtractedStyle0, getExtractedStyle1, getExtractedStyle2, getExtractedStyle3, getExtractedStyle4 } from './_layout.styles'
 import { Stack, router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { Component, type ErrorInfo, type PropsWithChildren } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Lucide } from '@react-native-vector-icons/lucide'
-import { BrandLogo, colors } from '../components/ui'
-import { AppDrawerProvider, useAppDrawer } from '../components/app-drawer'
-import { FloatingChatButton } from '../components/floating-chat-button'
+
+
+import { AppDrawerProvider, useAppDrawer } from '../components/app-drawer/app-drawer'
+import { FloatingChatButton } from '../components/floating-chat-button/floating-chat-button'
 import { installGlobalErrorLogging, logError } from '../lib/error-logger'
-import { ERROR_LOG_TEXT } from '../text.constants'
+import { ERROR_LOG_TEXT, HOME_DRAWER_TEXT, LAYOUT_TEXT } from '../text.constants'
 
 installGlobalErrorLogging()
 
@@ -24,7 +28,7 @@ class AppErrorBoundary extends Component<PropsWithChildren, { hasError: boolean 
 
   render() {
     if (this.state.hasError) {
-      return <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: colors.bg }}><Text style={{ color: colors.red, fontSize: 20, fontWeight: '900' }}>{ERROR_LOG_TEXT.globalError}</Text><Text style={{ color: colors.muted, marginTop: 8 }}>Перезапустите приложение. Подробности доступны в профиле → журнал ошибок.</Text></View>
+      return <View style={getExtractedStyle0(1, 'center', 24, colors.bg)}><Text style={getExtractedStyle1(colors.red, 20, '900')}>{ERROR_LOG_TEXT.globalError}</Text><Text style={getExtractedStyle2(colors.muted, 8)}>{LAYOUT_TEXT.restartHint}</Text></View>
     }
     return this.props.children
   }
@@ -36,10 +40,10 @@ export default function RootLayout() {
 
 function RootNavigator() {
   const { openDrawer } = useAppDrawer()
-  const menuButton = () => <Pressable accessibilityRole="button" accessibilityLabel="Открыть меню" hitSlop={10} onPress={openDrawer} style={{ width: 42, height: 42, justifyContent: 'center', paddingLeft: 10 }}><Lucide name="menu" size={21} color={colors.ink} /></Pressable>
-  const chatButton = () => <Pressable accessibilityRole="button" accessibilityLabel="Написать тренеру" hitSlop={10} onPress={() => router.push('/chat')} style={{ width: 42, height: 42, alignItems: 'center', justifyContent: 'center' }}><Lucide name="zap" size={19} color={colors.red} /></Pressable>
+  const menuButton = () => <Pressable accessibilityRole="button" accessibilityLabel={HOME_DRAWER_TEXT.open} hitSlop={10} onPress={openDrawer} style={getExtractedStyle3(42, 42, 'center', 10)}><Lucide name="menu" size={21} color={colors.ink} /></Pressable>
+  const chatButton = () => <Pressable accessibilityRole="button" accessibilityLabel={LAYOUT_TEXT.chat} hitSlop={10} onPress={() => router.push('/chat')} style={getExtractedStyle4(42, 42, 'center', 'center')}><Lucide name="zap" size={19} color={colors.red} /></Pressable>
   return <><StatusBar style="light" /><Stack screenOptions={{ headerStyle: { backgroundColor: colors.bg }, headerTintColor: colors.text, headerTitle: () => <BrandLogo color={colors.red} />, headerTitleAlign: 'center', headerLeft: menuButton, headerRight: chatButton, contentStyle: { backgroundColor: colors.bg }, headerShadowVisible: false }}>
     <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-    <Stack.Screen name="chat" options={{ title: 'PRO FITNESS AI', headerRight: () => null }} />
+    <Stack.Screen name="chat" options={{ title: LAYOUT_TEXT.chatRouteTitle, headerRight: () => null }} />
   </Stack><FloatingChatButton /></>
 }

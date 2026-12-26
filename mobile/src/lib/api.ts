@@ -1,13 +1,21 @@
 import * as SecureStore from 'expo-secure-store'
 import { logError } from './error-logger'
 import { setAuthenticatedState } from './auth-state'
+import { APP_CONFIG } from '../constants'
+import { FRONT_ERRORS } from '../errors'
 
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '')
+
+export function resolveMediaUrl(value: string | undefined) {
+  if (!value) return ''
+  if (/^https?:\/\//i.test(value)) return value
+  return `${API_URL}${value.startsWith('/') ? '' : '/'}${value}`
+}
 let accessToken: string | null = null
 let sessionRestored = false
 
 export async function restoreSession() {
-  accessToken = await SecureStore.getItemAsync('accessToken')
+  accessToken = await SecureStore.getItemAsync(APP_CONFIG.accessTokenKey)
   sessionRestored = true
   setAuthenticatedState(accessToken !== null)
   return accessToken !== null
@@ -17,7 +25,7 @@ export async function clearSession() {
   accessToken = null
   sessionRestored = true
   setAuthenticatedState(false)
-  await Promise.all([SecureStore.deleteItemAsync('accessToken'), SecureStore.deleteItemAsync('refreshToken')])
+  await Promise.all([SecureStore.deleteItemAsync(APP_CONFIG.accessTokenKey), SecureStore.deleteItemAsync(APP_CONFIG.refreshTokenKey)])
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -31,7 +39,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
     throw error
   }
   if (!API_URL) {
-    const error = new Error('Укажите EXPO_PUBLIC_API_URL в mobile/.env')
+    const error = new Error(FRONT_ERRORS.apiUrlMissing)
     await logError('api', error, { method, path: safePath })
     throw error
   }
@@ -56,7 +64,7 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
         SecureStore.deleteItemAsync('refreshToken').catch(() => undefined),
       ])
     }
-    const error = new Error(typeof body?.message === 'string' ? body.message : 'Не удалось выполнить запрос')
+    const error = new Error(typeof body?.message === 'string' ? body.message : FRONT_ERRORS.requestFailed)
     await logError('api', error, { method, path: safePath, status: response.status })
     throw error
   }
@@ -69,7 +77,7 @@ export async function login(identifier: string, password: string) {
   })
   accessToken = result.accessToken
   setAuthenticatedState(true)
-  await Promise.all([SecureStore.setItemAsync('accessToken', result.accessToken), SecureStore.setItemAsync('refreshToken', result.refreshToken)])
+  await Promise.all([SecureStore.setItemAsync(APP_CONFIG.accessTokenKey, result.accessToken), SecureStore.setItemAsync(APP_CONFIG.refreshTokenKey, result.refreshToken)])
   return result.user
 }
 
@@ -77,7 +85,7 @@ export async function register(fullName: string, email: string, password: string
   const result = await request<{ accessToken: string; refreshToken: string; user: UserProfile }>('/auth/register', { method: 'POST', body: JSON.stringify({ fullName, email, password }) })
   accessToken = result.accessToken
   setAuthenticatedState(true)
-  await Promise.all([SecureStore.setItemAsync('accessToken', result.accessToken), SecureStore.setItemAsync('refreshToken', result.refreshToken)])
+  await Promise.all([SecureStore.setItemAsync(APP_CONFIG.accessTokenKey, result.accessToken), SecureStore.setItemAsync(APP_CONFIG.refreshTokenKey, result.refreshToken)])
   return result.user
 }
 

@@ -1,0 +1,56 @@
+import { colors } from '../../constants'
+import { StyleSheet } from 'react-native'
+export const floatingChatButtonStyles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 82,
+    alignItems: 'flex-end',
+    paddingRight: 14,
+  },
+  button: {
+    width: 52,
+    height: 52,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: '#d2b64c',
+    backgroundColor: '#111113',
+    shadowColor: '#000',
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 8,
+  },
+  imageClip: {
+    width: 46,
+    height: 46,
+    overflow: 'hidden',
+    borderRadius: 23,
+  },
+  image: {
+    position: 'absolute',
+    left: -15,
+    width: 69,
+    height: 46,
+  },
+  badge: {
+    position: 'absolute',
+    right: -2,
+    top: -4,
+    minWidth: 19,
+    height: 15,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    backgroundColor: colors.red,
+  },
+  badgeText: {
+    color: '#fff',
+    fontSize: 8,
+    fontWeight: '900',
+  },
+})
