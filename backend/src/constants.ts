@@ -39,7 +39,7 @@ export const EXERCISE_DB_BODY_PART_BY_GROUP: Record<string, string> = {
   'Шея': 'neck', 'Кардио': 'cardio',
   'Все тело': 'chest,back,upper legs,upper arms,waist,shoulders,lower arms,lower legs,neck,cardio',
 }
-export const WGER_CATEGORY_BY_GROUP: Record<string, number> = {
+export const WGER_CATEGORY_BY_GROUP: Record<string, number | number[]> = {
   'Грудь': 11,
   'Спина': 12,
   'Ноги': 9,
@@ -49,13 +49,15 @@ export const WGER_CATEGORY_BY_GROUP: Record<string, number> = {
   'Пресс': 10,
   'Плечи': 13,
   'Кардио': 15,
+  'Все тело': [8, 9, 10, 11, 12, 13, 14, 15],
 }
-// wger language IDs: 5 = Russian (ru), 15 = Ukrainian (uk), 2 = English (en).
-// Russian is the only permitted displayed language; never fall back to another locale.
-export const WGER_EXERCISE_LANGUAGE_IDS = { preferred: 5 } as const
-export const WGER_EXERCISE_CACHE_KEY = (category: number) => `wger:exercises:${category}:ru-v4`
+// wger language IDs: 5 = Russian (ru), 2 = English (en).
+// Fetch every exercise translation and translate non-Russian names on the backend.
+export const WGER_EXERCISE_LANGUAGE_IDS = { preferred: 5, fallback: 2 } as const
+export const WGER_EXERCISE_CACHE_KEY = (category: number) => `wger:exercises:${category}:all-v5`
 export const WGER_EXERCISE_ENDPOINT = '/exerciseinfo/'
-export const WGER_EXERCISE_QUERY = { language: '5', limit: '100' } as const
+export const WGER_EXERCISE_QUERY = { limit: '100' } as const
+export const WGER_SHRUGS_EXERCISE_IDS = { generic: 'wger-570', barbell: 'wger-571' } as const
 export const HTTP_ACCEPT_JSON = 'application/json'
 
 export const WGER_API_BASE_URL = process.env.WGER_API_URL!.replace(/\/$/, '')
@@ -98,8 +100,10 @@ export const DEFAULT_API_PUBLIC_URL = process.env.API_PUBLIC_URL!
 export const EXERCISE_DB_API_URL = process.env.EXERCISE_DB_API_URL!
 export const EXERCISE_DB_MEDIA_PROXY_URL = process.env.EXERCISE_DB_MEDIA_PROXY_URL!
 export const EXERCISE_DB_QUERY = { limitParameter: 'limit', limit: '100', bodyParts: 'bodyParts' } as const
+export const EXERCISE_DB_REQUEST_ATTEMPTS = 3
+export const EXERCISE_DB_RETRY_DELAYS_MS = [500, 1500] as const
 export const EXERCISE_DB_CACHE_PREFIX = 'exercisedb:v1:'
-export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v4'
+export const EXERCISE_DB_CACHE_SUFFIX = ':ru-v5-media'
 export const EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT = 'Ты переводчик фитнес-упражнений. Переводи названия и инструкции строго на современный русский язык (ru-RU), не на украинский и не на другой язык. Используй русскую фитнес-терминологию и русские формы слов. Например, пиши «Жим от груди в тренажёре», а не «Жим від грудей у тренажері». Названия переводи кратко и естественно. Инструкции переводи точно, сохраняя нумерацию, смысл и порядок шагов. Не добавляй советов или текста от себя. Верни только JSON по заданной структуре.'
 export const EXERCISE_DB_TRANSLATION_REQUEST = 'Переведи элементы массива на русский язык (ru-RU). В каждом поле name и instructions должен быть русский текст; украинские слова и формы недопустимы. Сохрани количество элементов, порядок и структуру. Ответ строго в формате JSON: {"items":[{"name":"...","instructions":["..."]}]}'
 export const EXERCISE_DB_LOG_MESSAGES = {
@@ -107,6 +111,8 @@ export const EXERCISE_DB_LOG_MESSAGES = {
   returnedStatus: (status: number) => `[exercises] ExerciseDB returned ${status}; using local exercises`,
 } as const
 export const GEMINI_API_URL = process.env.GEMINI_API_URL!
+export const GEMINI_REQUEST_ATTEMPTS = 3
+export const GEMINI_RETRY_DELAYS_MS = [500, 1500] as const
 export const OAUTH_ENDPOINTS: Record<OAuthProvider, { authorize: string; token: string; profile: string }> = {
   google: { authorize: process.env.GOOGLE_OAUTH_AUTHORIZE_URL!, token: process.env.GOOGLE_OAUTH_TOKEN_URL!, profile: process.env.GOOGLE_OAUTH_PROFILE_URL! },
   yandex: { authorize: process.env.YANDEX_OAUTH_AUTHORIZE_URL!, token: process.env.YANDEX_OAUTH_TOKEN_URL!, profile: process.env.YANDEX_OAUTH_PROFILE_URL! },

@@ -63,7 +63,7 @@ export const workoutStyles = StyleSheet.create({
     width: '100%',
     marginTop: 15,
     flexShrink: 0,
-    backgroundColor: '#111',
+    backgroundColor: colors.bg,
   },
   details: {
     flex: 1,

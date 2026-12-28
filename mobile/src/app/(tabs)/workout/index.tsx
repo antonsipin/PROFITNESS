@@ -98,7 +98,7 @@ function WorkoutSession({ id, name, duration, group, animationUrl, imageUrl, vid
         <Text style={workoutStyles.subtitle}>{WORKOUT_TEXT.subtitle}</Text>
         </View>
       </View>
-      {videoUrl && !videoFailed ? <WorkoutVideo key={videoUrl} url={videoUrl} onError={() => setVideoFailed(true)} /> : <Image source={mediaSource} autoplay contentFit="contain" onError={() => void handleMediaError()} style={workoutStyles.media} />}
+      {videoUrl && !videoFailed ? <WorkoutVideo key={videoUrl} url={videoUrl} onError={() => setVideoFailed(true)} /> : <Image key={mediaFallbackUrl || 'exercise-placeholder'} source={mediaSource} autoplay cachePolicy={mediaFallbackUrl === animationSource ? 'none' : 'disk'} recyclingKey={mediaFallbackUrl} contentFit="contain" onError={() => void handleMediaError()} style={workoutStyles.media} />}
       <View style={workoutStyles.details}>
         <Text style={workoutStyles.exerciseName}>{name}</Text>
         <View style={workoutStyles.timerContainer}>

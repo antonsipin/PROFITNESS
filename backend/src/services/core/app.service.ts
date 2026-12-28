@@ -9,12 +9,51 @@ import { join } from 'node:path'
 import { EventsService } from '../infrastructure/events.service'
 import { PrismaService } from '../infrastructure/prisma.service'
 import { RedisService } from '../infrastructure/redis.service'
-import { WgerService } from '../exercises/wger.service'
+import { WgerService, type WgerExercise } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import { ObjectStorageService } from '../infrastructure/object-storage.service'
 import { BACKEND_ERRORS } from '../../errors'
 import nodemailer from 'nodemailer'
-import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_QUERY, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_QUERY, EXERCISE_DB_REQUEST_ATTEMPTS, EXERCISE_DB_RETRY_DELAYS_MS, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, GEMINI_REQUEST_ATTEMPTS, GEMINI_RETRY_DELAYS_MS, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
+
+function parseJsonObject(text: string): Record<string, unknown> {
+  const cleaned = text.replace(/```(?:json)?/gi, '').trim()
+  try {
+    const parsed: unknown = JSON.parse(cleaned)
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+  } catch { /* Providers may wrap valid JSON in explanatory text. */ }
+
+  let start = -1
+  let depth = 0
+  let inString = false
+  let escaped = false
+  for (let index = 0; index < cleaned.length; index += 1) {
+    const character = cleaned[index]
+    if (start < 0) {
+      if (character === '{') { start = index; depth = 1 }
+      continue
+    }
+    if (inString) {
+      if (escaped) escaped = false
+      else if (character === '\\') escaped = true
+      else if (character === '"') inString = false
+      continue
+    }
+    if (character === '"') inString = true
+    else if (character === '{') depth += 1
+    else if (character === '}') {
+      depth -= 1
+      if (depth === 0) {
+        try {
+          const parsed: unknown = JSON.parse(cleaned.slice(start, index + 1))
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed as Record<string, unknown>
+        } catch { /* Continue looking for the next complete JSON object. */ }
+        start = -1
+      }
+    }
+  }
+  throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+}
 
 @Injectable()
 export class AppService {
@@ -162,7 +201,59 @@ export class AppService {
 
   async listExercises(group?: string) {
     const bodyPart = group ? EXERCISE_DB_BODY_PART_BY_GROUP[group] : undefined
-    if (group && bodyPart) return this.listExerciseDbGroup(group, bodyPart)
+    if (group && bodyPart) {
+      const wgerExercisesPromise: Promise<WgerExercise[]> = this.wger.listExercises(group).catch((error) => {
+          console.warn(BACKEND_ERRORS.wgerFallbackRequestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          return []
+        })
+      const exerciseDbPromise = this.listExerciseDbGroup(group, bodyPart).catch((error) => {
+          console.warn(EXERCISE_DB_LOG_MESSAGES.requestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          return []
+        })
+      const [wgerSourceExercises, exerciseDbExercises] = await Promise.all([
+        wgerExercisesPromise,
+        exerciseDbPromise,
+      ])
+      const untranslatedWger = wgerSourceExercises.filter((exercise) => !/[а-яё]/i.test(exercise.name))
+      let translatedWger = wgerSourceExercises
+      if (untranslatedWger.length) {
+        try {
+          const translations = await this.translateExerciseDbItems(untranslatedWger.map((exercise) => ({ ...exercise, instructions: [] as string[] })))
+          const translatedById = new Map(translations.map((exercise) => [exercise.id, exercise.name]))
+          translatedWger = wgerSourceExercises.map((exercise) => ({ ...exercise, name: translatedById.get(exercise.id) ?? exercise.name }))
+        } catch (error) {
+          console.warn('[exercises] wger backend translation failed', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          translatedWger = wgerSourceExercises.filter((exercise) => /[а-яё]/i.test(exercise.name))
+        }
+      }
+      type MergedExercise = {
+        id?: string
+        name: string
+        muscleGroup?: string
+        duration?: number
+        calories?: number
+        image?: string
+        animationUrl?: string
+        videoUrl?: string
+        videoAvailable?: boolean
+        [key: string]: unknown
+      }
+      const merged = new Map<string, MergedExercise>()
+      for (const rawExercise of [...translatedWger, ...exerciseDbExercises]) {
+        const exercise = rawExercise as MergedExercise
+        const name = typeof exercise.name === 'string' ? exercise.name.trim() : ''
+        if (!name || !/[а-яё]/i.test(name) || /[іїєґ]/i.test(name) || /\b[a-z]{2,}\b/i.test(name)) continue
+        const key = name.toLocaleLowerCase()
+        const previous = merged.get(key)
+        merged.set(key, previous ? {
+          ...previous,
+          image: previous.image ?? exercise.image,
+          animationUrl: previous.animationUrl ?? exercise.animationUrl,
+          videoUrl: previous.videoUrl ?? exercise.videoUrl,
+        } : { ...exercise, name })
+      }
+      return [...merged.values()]
+    }
     const stored = await this.prisma.exercise.findMany({ where: group ? { muscleGroup: group } : undefined }).catch(() => [])
     const curated = SEED_EXERCISES.filter((exercise) => !group || exercise.muscleGroup === group)
     const candidates = [...new Map([...curated, ...stored].map((exercise) => [exercise.name, exercise])).values()]
@@ -177,23 +268,34 @@ export class AppService {
     const cacheKey = `${EXERCISE_DB_CACHE_PREFIX}${bodyPart}${EXERCISE_DB_CACHE_SUFFIX}`
     const cached = await this.redis.get<unknown[]>(cacheKey)
     if (cached) return this.applyExerciseAnimationOverrides(cached as Array<{ name?: string; image?: string; animationUrl?: string }>)
-    const records: unknown[] = []
     const url = new URL(EXERCISE_DB_API_URL)
     url.searchParams.set(EXERCISE_DB_QUERY.limitParameter, EXERCISE_DB_QUERY.limit)
     url.searchParams.set(EXERCISE_DB_QUERY.bodyParts, bodyPart)
-    let response: Response
-    try {
-      response = await fetch(url, { signal: AbortSignal.timeout(20000) })
-    } catch (error) {
-      console.warn(EXERCISE_DB_LOG_MESSAGES.requestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
-      return this.fallbackExercises(group)
+    let payload: { data?: unknown[]; exercises?: unknown[] } | undefined
+    for (let attempt = 0; attempt < EXERCISE_DB_REQUEST_ATTEMPTS; attempt += 1) {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(20000) })
+        if (!response.ok) {
+          const retryable = response.status === 408 || response.status === 425 || response.status === 429 || response.status >= 500
+          if (!retryable || attempt === EXERCISE_DB_REQUEST_ATTEMPTS - 1) {
+            console.warn(EXERCISE_DB_LOG_MESSAGES.returnedStatus(response.status))
+            return []
+          }
+        } else {
+          const result = await response.json() as { data?: unknown[]; exercises?: unknown[] }
+          if (!Array.isArray(result.data) && !Array.isArray(result.exercises)) throw new Error('ExerciseDB response has no exercise array')
+          payload = result
+          break
+        }
+      } catch (error) {
+        if (attempt === EXERCISE_DB_REQUEST_ATTEMPTS - 1) {
+          console.warn(EXERCISE_DB_LOG_MESSAGES.requestFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          return []
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, EXERCISE_DB_RETRY_DELAYS_MS[attempt] ?? 1500))
     }
-    if (!response.ok) {
-      console.warn(EXERCISE_DB_LOG_MESSAGES.returnedStatus(response.status))
-      return this.fallbackExercises(group)
-    }
-    const payload = await response.json() as { data?: unknown[]; exercises?: unknown[] }
-    records.push(...(payload.data ?? payload.exercises ?? []))
+    const records = payload?.data ?? payload?.exercises ?? []
     const seenNames = new Set<string>()
     const selected = records.filter((value): value is Record<string, unknown> => Boolean(value && typeof value === 'object'))
       .filter((item) => {
@@ -222,16 +324,31 @@ export class AppService {
         videoAvailable: false,
       }))
 
-    if (!selected.length) return this.fallbackExercises(group)
+    if (!selected.length) return []
     let localized: typeof selected
     try {
       localized = await this.translateExerciseDbItems(selected)
     } catch (error) {
       console.warn(BACKEND_ERRORS.exerciseDbTranslationFailed, error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
-      return this.fallbackExercises(group)
+      return []
     }
-    await this.redis.set(cacheKey, localized, 86400)
-    return this.applyExerciseAnimationOverrides(localized)
+    const verified = await Promise.all(localized.map(async (exercise) => ({ exercise, available: await this.isExerciseImageAvailable(exercise.animationUrl) })))
+    const mediaAvailable = verified.filter((item) => item.available).map((item) => item.exercise)
+    await this.redis.set(cacheKey, mediaAvailable, 86400)
+    return this.applyExerciseAnimationOverrides(mediaAvailable)
+  }
+
+  private async isExerciseImageAvailable(value: string | undefined) {
+    if (!value) return false
+    try {
+      const response = await fetch(value, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) })
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+      const available = response.ok && contentType.startsWith('image/')
+      await response.body?.cancel()
+      return available
+    } catch {
+      return false
+    }
   }
 
   private async applyExerciseAnimationOverrides<T extends { name?: string; image?: string; animationUrl?: string }>(exercises: T[]) {
@@ -301,7 +418,7 @@ export class AppService {
 
   private async translateExerciseDbItems<T extends { name: string; instructions: string[] }>(items: T[]): Promise<T[]> {
     const apiKey = process.env.GEMINI_API_KEY
-    const translated = items.map((item) => ({ ...item, name: '', instructions: [] as string[] }))
+    const translated = items.map((item) => ({ ...item }))
     const batches: number[][] = []
     let batch: number[] = []
     let batchSize = 0
@@ -316,7 +433,7 @@ export class AppService {
     const translateBatch = async (indexes: number[]) => {
       const source = indexes.map((index) => ({ name: items[index].name, instructions: items[index].instructions }))
       let text = ''
-      let response: Response
+      let response: Response | undefined
       try {
         if (!apiKey) throw new Error('Gemini is not configured')
         const model = GEMINI_MODEL
@@ -331,43 +448,48 @@ export class AppService {
           }),
           signal: AbortSignal.timeout(45000),
         }
-        response = await fetch(requestUrl, requestOptions)
-        for (let attempt = 1; !response.ok && [429, 500, 502, 503, 504].includes(response.status) && attempt < 3; attempt++) {
-          await new Promise((resolve) => setTimeout(resolve, attempt * 1000))
-          response = await fetch(requestUrl, requestOptions)
+        let lastRequestError: unknown
+        for (let attempt = 0; attempt < GEMINI_REQUEST_ATTEMPTS; attempt += 1) {
+          try {
+            response = await fetch(requestUrl, requestOptions)
+            if (response.ok) break
+            lastRequestError = new Error(`Gemini HTTP ${response.status}`)
+          } catch (error) {
+            lastRequestError = error
+          }
+          if (attempt < GEMINI_REQUEST_ATTEMPTS - 1) {
+            await new Promise((resolve) => setTimeout(resolve, GEMINI_RETRY_DELAYS_MS[attempt] ?? 1500))
+          }
         }
-        if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`)
+        if (!response?.ok) throw lastRequestError ?? new Error('Gemini request failed')
         const payload = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
         text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
         if (!text) throw new Error('Gemini returned an empty translation')
       } catch (error) {
-        console.warn('[exercises] Gemini translation failed; trying Yandex AI', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+        console.warn('[exercises] Gemini translation failed; trying Cloud.ru GigaChat', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
         text = await this.generateWithGigaChat(EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, `${EXERCISE_DB_TRANSLATION_REQUEST}\n${JSON.stringify(source)}`, 0.1, 6000)
       }
       let result: { items?: { name?: string; instructions?: string[] }[] }
       try {
-        result = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
+        result = parseJsonObject(text) as { items?: { name?: string; instructions?: string[] }[] }
       } catch {
-        console.warn('[exercises] Gemini returned invalid translation JSON')
+        console.warn('[exercises] AI provider returned no valid translation JSON object')
         throw new ServiceUnavailableException(BACKEND_TEXT.text026)
       }
-      if (!Array.isArray(result.items) || result.items.length !== indexes.length) {
+      if (!Array.isArray(result.items) || !result.items.length) {
         throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+      }
+      if (result.items.length !== indexes.length) {
+        console.warn('[exercises] AI translation item count differs from request', result.items.length, indexes.length)
       }
       for (const [batchIndex, index] of indexes.entries()) {
         const name = result.items[batchIndex]?.name?.trim()
         const instructions = result.items[batchIndex]?.instructions
-        if (!name) throw new ServiceUnavailableException(BACKEND_TEXT.text027)
+        if (!name) continue
         // Cyrillic Russian is required. Explicit Ukrainian letters and unlocalized
         // Latin exercise names indicate the model ignored the ru-RU instruction.
         if (/[іїєґ]/i.test(name) || !/[а-яё]/i.test(name) || /\b[a-z]{2,}\b/i.test(name)) {
-          throw new ServiceUnavailableException(BACKEND_TEXT.text026)
-        }
-        if (!Array.isArray(instructions) || instructions.length !== items[index].instructions.length || instructions.some((line) => typeof line !== 'string' || !line.trim())) {
-          throw new ServiceUnavailableException(BACKEND_TEXT.text028)
-        }
-        if (instructions.some((line) => /[іїєґ]/i.test(line) || !/[а-яё]/i.test(line) || /\b[a-z]{2,}\b/i.test(line))) {
-          throw new ServiceUnavailableException(BACKEND_TEXT.text026)
+          continue
         }
         const nameOverrides: Record<string, string> = {
           'plank power point': BACKEND_TEXT.text029,
@@ -377,7 +499,9 @@ export class AppService {
         translated[index].name = (nameOverrides[items[index].name.toLocaleLowerCase()] ?? name)
           .replace(/\bBosu\b/gi, BACKEND_TEXT.text032)
           .replace(/\bPower Point\b/gi, BACKEND_TEXT.text033)
-        translated[index].instructions = instructions.map((line) => line.trim())
+        if (Array.isArray(instructions) && instructions.length === items[index].instructions.length && instructions.every((line) => typeof line === 'string' && line.trim() && !/[іїєґ]/i.test(line) && /[а-яё]/i.test(line) && !/\b[a-z]{2,}\b/i.test(line))) {
+          translated[index].instructions = instructions.map((line) => line.trim())
+        }
       }
     }
 

@@ -1,11 +1,12 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import { BACKEND_TEXT } from '../../text.constants'
 import { RedisService } from '../infrastructure/redis.service'
-import { EXERCISE_NAME_ALIASES, WGER_API_BASE_URL, WGER_CATALOG_CACHE_KEY, WGER_CACHE_TTL_SECONDS, WGER_VIDEO_CACHE_PREFIX, WGER_VIDEO_LICENSES, WGER_SITE_URL, WGER_CATEGORY_BY_GROUP, WGER_EXERCISE_LANGUAGE_IDS, WGER_EXERCISE_CACHE_KEY, WGER_EXERCISE_ENDPOINT, WGER_EXERCISE_QUERY, HTTP_ACCEPT_JSON } from '../../constants'
+import { EXERCISE_NAME_ALIASES, WGER_API_BASE_URL, WGER_CATALOG_CACHE_KEY, WGER_CACHE_TTL_SECONDS, WGER_VIDEO_CACHE_PREFIX, WGER_VIDEO_LICENSES, WGER_SITE_URL, WGER_CATEGORY_BY_GROUP, WGER_EXERCISE_LANGUAGE_IDS, WGER_EXERCISE_CACHE_KEY, WGER_EXERCISE_ENDPOINT, WGER_EXERCISE_QUERY, WGER_SHRUGS_EXERCISE_IDS, HTTP_ACCEPT_JSON } from '../../constants'
 
 import type { ExerciseVideo, WgerExerciseInfo, WgerLicense } from '../../Types'
 import { BACKEND_ERRORS } from '../../errors'
 export type { ExerciseVideo } from '../../Types'
+export type WgerExercise = { id: string; name: string; muscleGroup: string; duration: number; calories: number; image?: string; videoUrl?: string; videoAvailable?: boolean }
 
 function normalize(value: string) {
   return value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
@@ -15,6 +16,7 @@ function normalize(value: string) {
 export class WgerService {
   private readonly logger = new Logger(WgerService.name)
   private readonly baseUrl = WGER_API_BASE_URL
+  private readonly imageAvailability = new Map<string, boolean>()
 
   constructor(private readonly redis: RedisService) {}
 
@@ -58,29 +60,88 @@ export class WgerService {
     }
   }
 
-  async listExercises(group: string) {
-    const category = WGER_CATEGORY_BY_GROUP[group]
-    if (!category) return []
+  async listExercises(group: string): Promise<WgerExercise[]> {
+    const categories = WGER_CATEGORY_BY_GROUP[group]
+    if (!categories) return []
+    const categoryIds = Array.isArray(categories) ? categories : [categories]
+    const categoryResults = await Promise.all(categoryIds.map((category) => this.listExercisesByCategory(group, category)))
+    const candidates = [...new Map(categoryResults.flat().map((exercise) => [exercise.id, exercise])).values()]
+
+    let catalog: { translations: string[]; videos: ExerciseVideo[] }[] = []
+    try { catalog = await this.getCatalog() } catch { /* Still keep exercises whose image URL is verifiably available. */ }
+    const mediaChecked = await Promise.all(candidates.map(async (exercise) => {
+      const imageUrl = exercise.image
+      const wgerId = exercise.id.replace(/^wger-/, '')
+      const videos = catalog.flatMap((entry) => entry.videos).filter((video) => {
+        try { return new URL(video.exerciseUrl).pathname.startsWith(`/exercise/${wgerId}/`) } catch { return false }
+      })
+      const [imageAvailable, availableVideos] = await Promise.all([
+        imageUrl ? this.isImageAvailable(imageUrl) : Promise.resolve(false),
+        Promise.all(videos.map(async (video) => ({ video, available: await this.isVideoAvailable(video) }))).then((results) => results.filter((result) => result.available).map((result) => result.video)),
+      ])
+      if (!imageAvailable && !availableVideos.length) return null
+      return { ...exercise, image: imageAvailable ? imageUrl : undefined, videoUrl: availableVideos[0]?.url, videoAvailable: availableVideos.length > 0 }
+    }))
+    const availableExercises = mediaChecked.filter((exercise) => exercise !== null) as WgerExercise[]
+    const hasBarbellShrugs = availableExercises.some((exercise) => exercise.id === WGER_SHRUGS_EXERCISE_IDS.barbell)
+    if (!hasBarbellShrugs) return availableExercises
+    const genericShrugs = availableExercises.find((exercise) => exercise.id === WGER_SHRUGS_EXERCISE_IDS.generic)
+    return availableExercises.flatMap((exercise) => {
+      if (exercise.id === WGER_SHRUGS_EXERCISE_IDS.generic) return []
+      if (exercise.id === WGER_SHRUGS_EXERCISE_IDS.barbell && genericShrugs?.videoUrl) {
+        return [{ ...exercise, videoUrl: genericShrugs.videoUrl, videoAvailable: true }]
+      }
+      return [exercise]
+    })
+  }
+
+  private async listExercisesByCategory(group: string, category: number): Promise<WgerExercise[]> {
     const cacheKey = WGER_EXERCISE_CACHE_KEY(category)
-    const cached = await this.redis.get<unknown[]>(cacheKey)
-    if (cached?.length) return cached
+    const cached = await this.redis.get<Array<{ id: string; name: string; muscleGroup: string; duration: number; calories: number; image?: string }>>(cacheKey)
+    if (cached?.length) return cached.map((exercise) => ({ ...exercise, muscleGroup: group }))
 
     const query = new URLSearchParams({ ...WGER_EXERCISE_QUERY, category: String(category) })
-    const response = await fetch(`${this.baseUrl}${WGER_EXERCISE_ENDPOINT}?${query}`, { headers: { Accept: HTTP_ACCEPT_JSON }, signal: AbortSignal.timeout(20000) })
-    if (!response.ok) throw new ServiceUnavailableException(BACKEND_ERRORS.wgerApiHttpError(response.status))
-    const payload = await response.json() as { results?: Array<Record<string, unknown>> }
-    const exercises = (payload.results ?? []).flatMap((item) => {
+    let url: string | null = `${this.baseUrl}${WGER_EXERCISE_ENDPOINT}?${query}`
+    const records: Array<Record<string, unknown>> = []
+    while (url) {
+      const response = await fetch(url, { headers: { Accept: HTTP_ACCEPT_JSON }, signal: AbortSignal.timeout(20000) })
+      if (!response.ok) throw new ServiceUnavailableException(BACKEND_ERRORS.wgerApiHttpError(response.status))
+      const payload = await response.json() as { results?: Array<Record<string, unknown>>; next?: string | null }
+      records.push(...(payload.results ?? []))
+      url = payload.next ?? null
+    }
+    const exercises = records.flatMap((item) => {
       const translations = Array.isArray(item.translations) ? item.translations as Array<Record<string, unknown>> : []
-      // Do not use translations[0] or English/Ukrainian as a fallback: API output must be Russian.
-      const translation = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.preferred)
+      const preferred = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.preferred)
+      const fallback = translations.find((value) => value.language === WGER_EXERCISE_LANGUAGE_IDS.fallback)
+      const translation = [preferred, fallback, ...translations].find((value) => typeof value?.name === 'string' && value.name.trim())
       const name = typeof translation?.name === 'string' ? translation.name.trim() : ''
-      if (!name) return []
+      if (!name || typeof item.id !== 'number') return []
       const images = Array.isArray(item.images) ? item.images as Array<Record<string, unknown>> : []
       const image = images.find((value) => value.is_main === true)?.image ?? images[0]?.image
-      return [{ id: `wger-${item.id}`, name, muscleGroup: group, duration: 5, calories: 30, image: typeof image === 'string' ? image : undefined, videoAvailable: false }]
+      return [{ id: `wger-${item.id}`, name, muscleGroup: group, duration: 5, calories: 30, image: typeof image === 'string' ? image : undefined }]
     })
     await this.redis.set(cacheKey, exercises, WGER_CACHE_TTL_SECONDS.catalog)
     return exercises
+  }
+
+  private async isImageAvailable(url: string) {
+    const cached = this.imageAvailability.get(url)
+    if (cached !== undefined) return cached
+    try {
+      let response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(8000) })
+      if (response.status === 405 || response.status === 501) {
+        response = await fetch(url, { headers: { Range: 'bytes=0-0' }, signal: AbortSignal.timeout(8000) })
+      }
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+      const available = response.ok && contentType.startsWith('image/')
+      await response.body?.cancel()
+      this.imageAvailability.set(url, available)
+      return available
+    } catch {
+      this.imageAvailability.set(url, false)
+      return false
+    }
   }
 
   private uniqueVideos(videos: ExerciseVideo[]) {
