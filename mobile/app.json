@@ -14,6 +14,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.profitness.mobile",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -30,6 +31,17 @@
       "@react-native-vector-icons/lucide",
       "expo-video",
       "expo-image"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "e591f4bd-35ab-4edd-b272-f7228cb778fb"
+      }
+    },
+    "owner": "anton.sipin"
   }
 }
