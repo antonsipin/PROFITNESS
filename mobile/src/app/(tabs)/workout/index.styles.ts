@@ -78,6 +78,52 @@ export const workoutStyles = StyleSheet.create({
     textAlign: 'center',
     textTransform: 'uppercase',
   },
+  repCounter: {
+    alignItems: 'center',
+    gap: 4,
+    paddingTop: 8,
+  },
+  repHeading: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  repCount: {
+    color: '#fff',
+    fontSize: 34,
+    fontWeight: '900',
+    lineHeight: 38,
+  },
+  repHint: {
+    color: '#ddd',
+    fontSize: 9,
+    lineHeight: 13,
+    textAlign: 'center',
+  },
+  repError: {
+    color: '#ff9a9e',
+    fontSize: 10,
+    textAlign: 'center',
+  },
+  repButton: {
+    minHeight: 34,
+    minWidth: 130,
+    marginTop: 4,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 9,
+    backgroundColor: colors.red,
+  },
+  repButtonActive: {
+    backgroundColor: '#33343a',
+  },
+  repButtonText: {
+    color: '#fff',
+    fontSize: 10,
+    fontWeight: '900',
+  },
   timer: {
     color: '#fff',
     fontSize: 42,

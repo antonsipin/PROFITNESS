@@ -20,4 +20,9 @@ export const FRONT_ERRORS = {
   createTrainingLoadFallback: 'Не удалось загрузить план',
   createTrainingLoginFallback: 'Войдите в аккаунт',
   levelSaveFallbackDuplicate: 'Выбор сохранён только на этом устройстве',
+  trainingReminderNoDays: 'training-reminder-no-days',
+  trainingReminderPermissionDenied: 'training-reminder-permission-denied',
+  trainingReminderScheduleFailed: 'training-reminder-schedule-failed',
+  repSensorsUnavailable: 'rep-sensors-unavailable',
+  repMotionPermission: 'rep-motion-permission',
 } as const

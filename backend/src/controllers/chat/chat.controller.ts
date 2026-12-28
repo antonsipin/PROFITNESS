@@ -9,5 +9,5 @@ export class ChatController {
   constructor(private readonly service: AppService) {}
 
   @Get() messages(@Req() req: { userId: string }) { return this.service.messages(req.userId) }
-  @Post() sendMessage(@Body() body: { content: string }, @Req() req: { userId: string }) { return this.service.sendMessage(body.content, req.userId) }
+  @Post() sendMessage(@Body() body: { content: string; mode?: 'coach' | 'planner' }, @Req() req: { userId: string }) { return this.service.sendMessage(body.content, req.userId, body.mode) }
 }

@@ -12,8 +12,10 @@ import { request, resolveMediaUrl, type ExerciseVideo } from '../../../lib/api'
 import { useAuthenticated } from '../../../lib/use-authenticated'
 import { GUEST_ACCESS_TEXT, WORKOUT_TEXT } from '../../../text.constants'
 import { FRONT_ERRORS } from '../../../errors'
-import { decrementTimer, formatWorkoutTimer, getAnimationSearchName, getCompletedWorkoutMinutes, getExerciseVideosForExercise, getWorkoutDurationSeconds } from '../../../lib/workout-utils'
+import { formatWorkoutTimer, getAnimationSearchName, getCompletedWorkoutMinutes, getExerciseVideosForExercise, getWorkoutDurationSeconds } from '../../../lib/workout-utils'
 import { APP_CONFIG } from '../../../constants'
+import { useWorkoutTimer } from '../../../lib/use-workout-timer'
+import { useRepCounter } from '../../../lib/use-rep-counter'
 import { workoutStyles } from './index.styles'
 
 export default function WorkoutScreen() {
@@ -31,8 +33,10 @@ function WorkoutSession({ id, name, duration, group, animationUrl, imageUrl, vid
   const alternativeSource = resolveMediaUrl(alternativeAnimationUrl)
   const mediaFallbackUrl = [animationSource, imageSource, alternativeSource].find((url) => url && !failedMediaUrls.includes(url)) ?? ''
   const totalSeconds = getWorkoutDurationSeconds(duration)
-  const [seconds, setSeconds] = useState(totalSeconds)
-  const [running, setRunning] = useState(false)
+  const timer = useWorkoutTimer(`${id}:${duration}`, totalSeconds)
+  const seconds = timer.seconds
+  const running = timer.running
+  const repCounter = useRepCounter()
   const [saving, setSaving] = useState(false)
   const authenticated = useAuthenticated()
   useEffect(() => {
@@ -47,10 +51,9 @@ function WorkoutSession({ id, name, duration, group, animationUrl, imageUrl, vid
       .catch(() => undefined)
     return () => { active = false }
   }, [id, initialVideoUrl, name])
-  useEffect(() => { if (!running) return; const timer = setInterval(() => setSeconds(decrementTimer), APP_CONFIG.workoutTimerIntervalMs); return () => clearInterval(timer) }, [running])
   const elapsed = formatWorkoutTimer(seconds)
   async function finish() {
-    setRunning(false)
+    await timer.stop()
     if (!authenticated) {
       Alert.alert(WORKOUT_TEXT.completedTitle, GUEST_ACCESS_TEXT.workoutNotSaved, [
         { text: GUEST_ACCESS_TEXT.action, onPress: () => router.push('/(tabs)/login') },
@@ -61,7 +64,6 @@ function WorkoutSession({ id, name, duration, group, animationUrl, imageUrl, vid
     setSaving(true)
     try {
       await request('/trainings/complete', { method: 'POST', body: JSON.stringify({ exerciseId: id, duration: getCompletedWorkoutMinutes(totalSeconds, seconds), title: name }) })
-      setSeconds(0)
       Alert.alert(WORKOUT_TEXT.completedTitle, WORKOUT_TEXT.saved, [{ text: WORKOUT_TEXT.done, onPress: () => router.replace('/(tabs)/training') }])
     } catch (error) {
       Alert.alert(WORKOUT_TEXT.saveErrorTitle, error instanceof Error ? error.message : FRONT_ERRORS.authCheck)
@@ -101,12 +103,21 @@ function WorkoutSession({ id, name, duration, group, animationUrl, imageUrl, vid
       {videoUrl && !videoFailed ? <WorkoutVideo key={videoUrl} url={videoUrl} onError={() => setVideoFailed(true)} /> : <Image key={mediaFallbackUrl || 'exercise-placeholder'} source={mediaSource} autoplay cachePolicy={mediaFallbackUrl === animationSource ? 'none' : 'disk'} recyclingKey={mediaFallbackUrl} contentFit="contain" onError={() => void handleMediaError()} style={workoutStyles.media} />}
       <View style={workoutStyles.details}>
         <Text style={workoutStyles.exerciseName}>{name}</Text>
+        <View style={workoutStyles.repCounter}>
+          <Text style={workoutStyles.repHeading}>{WORKOUT_TEXT.repCounterTitle}</Text>
+          <Text accessibilityLiveRegion="polite" style={workoutStyles.repCount}>{repCounter.reps}</Text>
+          <Text style={workoutStyles.repHint}>{WORKOUT_TEXT.repCounterHint}</Text>
+          {!!repCounter.error && <Text style={workoutStyles.repError}>{repCounter.error === FRONT_ERRORS.repMotionPermission ? WORKOUT_TEXT.repMotionPermissionDenied : WORKOUT_TEXT.repCounterUnavailable}</Text>}
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: repCounter.counting, disabled: repCounter.checking }} disabled={repCounter.checking} onPress={() => repCounter.counting ? repCounter.stop() : void repCounter.start()} style={[workoutStyles.repButton, repCounter.counting && workoutStyles.repButtonActive]}>
+            <Text style={workoutStyles.repButtonText}>{repCounter.checking ? WORKOUT_TEXT.saving : repCounter.counting ? WORKOUT_TEXT.repCounterStop : WORKOUT_TEXT.repCounterStart}</Text>
+          </Pressable>
+        </View>
         <View style={workoutStyles.timerContainer}>
           <Text style={workoutStyles.timer}>{elapsed}</Text>
         </View>
       </View>
       <View style={workoutStyles.actions}>
-        <Button title={running ? WORKOUT_TEXT.pause : seconds < totalSeconds ? WORKOUT_TEXT.resume : WORKOUT_TEXT.start} onPress={() => setRunning((value) => !value)} />
+        <Button title={running ? WORKOUT_TEXT.pause : seconds > 0 && seconds < totalSeconds ? WORKOUT_TEXT.resume : WORKOUT_TEXT.start} disabled={!timer.loaded || timer.busy || saving} onPress={() => void timer.toggle()} />
         <View style={workoutStyles.actionGap} />
         <Button title={saving ? WORKOUT_TEXT.saving : authenticated ? WORKOUT_TEXT.finishAndSave : GUEST_ACCESS_TEXT.workoutFinish} secondary disabled={saving} onPress={() => void finish()} />
       </View>

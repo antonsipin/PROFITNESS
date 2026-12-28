@@ -584,7 +584,7 @@ export class AppService {
     return this.prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } })
   }
 
-  async sendMessage(content: string, userId?: string) {
+  async sendMessage(content: string, userId?: string, mode: 'coach' | 'planner' = 'coach') {
     const prompt = content.trim()
     if (!prompt) throw new ConflictException(BACKEND_TEXT.text036)
     if (prompt.length > 4000) throw new ConflictException(BACKEND_TEXT.text037)
@@ -593,6 +593,27 @@ export class AppService {
     const history = [...previous.reverse(), { role: 'user', content: prompt }]
       .filter((message) => message.role === 'user' || message.role === 'assistant')
       .map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] }))
+
+    const systemPrompt = mode === 'planner' ? BACKEND_TEXT.chatPlannerPrompt : BACKEND_TEXT.chatCoachPrompt
+    const recentWorkouts = await this.prisma.workout.findMany({
+      where: { userId: user.id, completedAt: { not: null } },
+      orderBy: { completedAt: 'desc' },
+      take: 20,
+      select: { title: true, duration: true, completedAt: true },
+    })
+    const recentWeights = mode === 'planner' ? await this.prisma.weightEntry.findMany({
+      where: { userId: user.id }, orderBy: { recordedAt: 'desc' }, take: 8,
+      select: { weight: true, recordedAt: true },
+    }) : []
+    const profileContext = [
+      `Уровень подготовки: ${user.level}.`,
+      user.age > 0 ? `Возраст: ${user.age}.` : '',
+      user.height > 0 ? `Рост: ${user.height} см.` : '',
+      user.weight > 0 ? `Текущий вес профиля: ${user.weight} кг.` : '',
+      mode === 'planner' ? `Последние завершённые тренировки (до 20): ${JSON.stringify(recentWorkouts.map((workout) => ({ title: workout.title, durationMinutes: workout.duration, completedAt: workout.completedAt })))}` : '',
+      mode === 'planner' ? `Последние записи веса (до 8): ${JSON.stringify(recentWeights.map((entry) => ({ weightKg: entry.weight, recordedAt: entry.recordedAt })))}` : '',
+    ].filter(Boolean).join('\n')
+    const effectiveSystemPrompt = `${systemPrompt}\n\nДанные профиля пользователя:\n${profileContext}`
 
     let reply: string
     try {
@@ -603,7 +624,7 @@ export class AppService {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify({
-          systemInstruction: { parts: [{ text: BACKEND_TEXT.text039 }] },
+          systemInstruction: { parts: [{ text: effectiveSystemPrompt }] },
           contents: history,
           generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
         }),
@@ -616,7 +637,7 @@ export class AppService {
       } catch (error) {
         console.warn('[chat] Gemini failed; trying GigaChat', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
         try {
-          reply = await this.generateWithGigaChat(BACKEND_TEXT.text039, history.map((message) => `${message.role === 'model' ? 'Ассистент' : 'Пользователь'}: ${message.parts[0].text}`).join('\n'), 0.7, 700)
+          reply = await this.generateWithGigaChat(effectiveSystemPrompt, history.map((message) => `${message.role === 'model' ? 'Ассистент' : 'Пользователь'}: ${message.parts[0].text}`).join('\n'), 0.7, 700)
         } catch (fallbackError) {
           console.error('[chat] GigaChat fallback failed', fallbackError instanceof Error ? fallbackError.message : BACKEND_ERRORS.exerciseDbUnknownError)
           throw new ServiceUnavailableException(BACKEND_TEXT.text044)

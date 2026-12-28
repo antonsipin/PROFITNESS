@@ -38,5 +38,7 @@ export default function TabLayout() {
     <Tabs.Screen name="create-training" options={{ href: null }} />
     <Tabs.Screen name="premium" options={{ href: null }} />
     <Tabs.Screen name="diagnostics" options={{ href: null, title: LAYOUT_TEXT.diagnostics }} />
+    <Tabs.Screen name="runs" options={{ href: null, title: HOME_DRAWER_TEXT.runningRoutes }} />
+    <Tabs.Screen name="reminders" options={{ href: null, title: HOME_DRAWER_TEXT.trainingReminders }} />
   </Tabs>
 }

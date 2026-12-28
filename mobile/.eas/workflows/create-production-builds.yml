@@ -1,0 +1,31 @@
+name: Create production builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Platform to build
+        options:
+          - android
+          - ios
+          - all
+        default: android
+        required: true
+
+jobs:
+  build_android:
+    name: Build Android production app
+    if: ${{ inputs.platform == 'android' || inputs.platform == 'all' }}
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  build_ios:
+    name: Build iOS production app
+    if: ${{ inputs.platform == 'ios' || inputs.platform == 'all' }}
+    type: build
+    params:
+      platform: ios
+      profile: production

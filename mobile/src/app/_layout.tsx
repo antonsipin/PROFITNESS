@@ -3,15 +3,19 @@ import { colors } from '../constants'
 import { getExtractedStyle0, getExtractedStyle1, getExtractedStyle2, getExtractedStyle3, getExtractedStyle4 } from './_layout.styles'
 import { Stack, router } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
-import { Component, type ErrorInfo, type PropsWithChildren } from 'react'
+import { Component, useEffect, type ErrorInfo, type PropsWithChildren } from 'react'
 import { Pressable, Text, View } from 'react-native'
 import { Lucide } from '@react-native-vector-icons/lucide'
+import * as Notifications from 'expo-notifications'
 
 
 import { AppDrawerProvider, useAppDrawer } from '../components/app-drawer/app-drawer'
 import { FloatingChatButton } from '../components/floating-chat-button/floating-chat-button'
 import { installGlobalErrorLogging, logError } from '../lib/error-logger'
 import { ERROR_LOG_TEXT, HOME_DRAWER_TEXT, LAYOUT_TEXT } from '../text.constants'
+import '../lib/run-location-task'
+import '../lib/health-background'
+import '../lib/notification-setup'
 
 installGlobalErrorLogging()
 
@@ -35,6 +39,12 @@ class AppErrorBoundary extends Component<PropsWithChildren, { hasError: boolean 
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      if (response.notification.request.content.data?.route === '/training') router.push('/training')
+    })
+    return () => subscription.remove()
+  }, [])
   return <AppErrorBoundary><AppDrawerProvider><RootNavigator /></AppDrawerProvider></AppErrorBoundary>
 }
 

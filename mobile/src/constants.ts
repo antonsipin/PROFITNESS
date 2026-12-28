@@ -26,6 +26,8 @@ export const DRAWER_ITEMS = [
   { title: HOME_DRAWER_TEXT.level, route: '/level', icon: 'trophy' },
   { title: HOME_DRAWER_TEXT.training, route: '/training', icon: 'dumbbell' },
   { title: HOME_DRAWER_TEXT.myTrainings, route: '/my-trainings', icon: 'trophy' },
+  { title: HOME_DRAWER_TEXT.runningRoutes, route: '/runs/index', icon: 'map' },
+  { title: HOME_DRAWER_TEXT.trainingReminders, route: '/reminders/index', icon: 'bell-ring' },
   { title: HOME_DRAWER_TEXT.createTraining, route: '/create-training', icon: 'square-pen' },
   { title: HOME_DRAWER_TEXT.premium, route: '/premium', icon: 'star' },
   { title: HOME_DRAWER_TEXT.coach, route: '/chat', icon: 'message-circle' },
@@ -52,3 +54,11 @@ export const PREMIUM_BENEFITS = ['Все программы тренировок
 export const PREMIUM_PLANS = [['month', '1 месяц'], ['quarter', '3 месяца'], ['year', '1 год']] as const
 export const GUEST_WEIGHT_CHART = [34, 56, 42, 72, 49, 62, 38, 67] as const
 export const GUEST_HISTORY_PLACEHOLDERS = [0, 1] as const
+export const TRAINING_REMINDER_WEEKDAYS = [2, 3, 4, 5, 6, 7, 1] as const
+export const PROGRESS_PERIOD_OPTIONS = [
+  { value: 'day', labelKey: 'day' },
+  { value: 'week', labelKey: 'week' },
+  { value: 'month', labelKey: 'month' },
+  { value: 'halfYear', labelKey: 'halfYear' },
+  { value: 'year', labelKey: 'year' },
+] as const

@@ -1,14 +1,30 @@
-// Extracted React Native styles for chat.tsx.
-export function getExtractedStyle0(...values: unknown[]): never { return { backgroundColor: values[0], paddingHorizontal: values[1], paddingVertical: values[2], flexDirection: values[3], alignItems: values[4], gap: values[5] } as never }
-export function getExtractedStyle1(...values: unknown[]): never { return { color: values[0], backgroundColor: values[1], borderRadius: values[2], padding: values[3] } as never }
-export function getExtractedStyle2(...values: unknown[]): never { return { flex: values[0] } as never }
-export function getExtractedStyle3(...values: unknown[]): never { return { color: values[0], fontSize: values[1], fontWeight: values[2] } as never }
-export function getExtractedStyle4(...values: unknown[]): never { return { color: values[0], fontSize: values[1] } as never }
-export function getExtractedStyle5(...values: unknown[]): never { return { width: values[0], height: values[1], alignItems: values[2], justifyContent: values[3] } as never }
-export function getExtractedStyle6(...values: unknown[]): never { return { flex: values[0] } as never }
-export function getExtractedStyle7(...values: unknown[]): never { return { alignSelf: values[0], maxWidth: values[1], padding: values[2], backgroundColor: values[3] } as never }
-export function getExtractedStyle8(...values: unknown[]): never { return { color: values[0], fontSize: values[1], lineHeight: values[2] } as never }
-export function getExtractedStyle9(...values: unknown[]): never { return { color: values[0], fontSize: values[1], fontWeight: values[2] } as never }
-export function getExtractedStyle10(...values: unknown[]): never { return { padding: values[0], flexDirection: values[1], alignItems: values[2], gap: values[3] } as never }
-export function getExtractedStyle11(...values: unknown[]): never { return { flex: values[0], marginBottom: values[1] } as never }
-export function getExtractedStyle12(...values: unknown[]): never { return { width: values[0] } as never }
+import { StyleSheet } from 'react-native'
+import { colors } from '../constants'
+
+export const chatStyles = StyleSheet.create({
+  header: { backgroundColor: '#111113', paddingHorizontal: 13, paddingVertical: 11, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  badge: { color: '#fff', backgroundColor: colors.red, borderRadius: 30, padding: 10 },
+  flex: { flex: 1 },
+  title: { color: '#fff', fontSize: 15, fontWeight: '900' },
+  online: { color: '#aaa', fontSize: 10 },
+  close: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
+  keyboard: { flex: 1 },
+  messageList: { padding: 14, gap: 10 },
+  bubble: { maxWidth: '88%', padding: 12, borderRadius: 12 },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: colors.red },
+  assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.soft },
+  messageText: { fontSize: 13, lineHeight: 19 },
+  userMessageText: { color: '#fff' },
+  assistantMessageText: { color: colors.ink },
+  guest: { color: colors.red, fontSize: 12, fontWeight: '900' },
+  modePanel: { paddingHorizontal: 14, paddingTop: 12, gap: 8 },
+  modeRow: { flexDirection: 'row', gap: 8 },
+  modeButton: { flex: 1, borderRadius: 12, borderWidth: 1, borderColor: '#36363b', paddingHorizontal: 12, paddingVertical: 10 },
+  modeButtonActive: { borderColor: colors.red, backgroundColor: '#211416' },
+  modeLabel: { color: '#aaa', fontSize: 13, fontWeight: '800' },
+  modeLabelActive: { color: '#fff' },
+  modeDescription: { color: '#888', fontSize: 10, marginTop: 4 },
+  inputRow: { padding: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  field: { flex: 1, marginBottom: 0 },
+  sendButton: { width: 72 },
+})
