@@ -1,4 +1,15 @@
 // Extracted React Native styles for exercises.tsx.
+import { StyleSheet } from 'react-native'
+import { colors } from '../../../constants'
+import { displayFontFamily } from '../../../components/ui/ui.constants'
+
+export const exercisesStyles = StyleSheet.create({
+  sectionRow: { minHeight: 38, justifyContent: 'center' },
+  backButton: { position: 'absolute', left: 0, zIndex: 1, minHeight: 38, flexDirection: 'row', alignItems: 'center', gap: 4 },
+  backText: { color: '#77797d', fontSize: 12, fontWeight: '800' },
+  sectionLabel: { color: colors.muted, fontFamily: displayFontFamily, fontSize: 11, fontWeight: '800', letterSpacing: 1, textAlign: 'center', textTransform: 'uppercase' },
+})
+
 export function getExtractedStyle0(...values: unknown[]): never { return { padding: values[0], paddingBottom: values[1] } as never }
 export function getExtractedStyle1(...values: unknown[]): never { return { flexDirection: values[0], alignItems: values[1], gap: values[2] } as never }
 export function getExtractedStyle2(...values: unknown[]): never { return { width: values[0], height: values[1], backgroundColor: values[2], justifyContent: values[3] } as never }

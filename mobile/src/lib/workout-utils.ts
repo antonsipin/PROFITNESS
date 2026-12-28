@@ -1,3 +1,5 @@
+import type { ExerciseVideo } from './api'
+
 export function getWorkoutDurationSeconds(durationMinutes: string) {
   return Math.max(60, Number(durationMinutes) * 60)
 }
@@ -52,6 +54,20 @@ export function getAnimationSearchName(name: string) {
   return name.split('\n')[0].trim().slice(0, 160)
 }
 
+export function getExerciseVideosForExercise(videos: ExerciseVideo[], exerciseId: string) {
+  const wgerId = /^wger-(\d+)$/.exec(exerciseId)?.[1]
+  if (!wgerId) return videos
+
+  return videos.filter((video) => {
+    try {
+      const segments = new URL(video.exerciseUrl).pathname.split('/').filter(Boolean)
+      return segments[0] === 'exercise' && segments[1] === wgerId
+    } catch {
+      return false
+    }
+  })
+}
+
 export function getProfileInitials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()
 }
@@ -67,3 +83,4 @@ export function getLatestWeight(entries: { weight: number; recordedAt: string }[
   }, undefined)
   return latestEntry?.weight || currentWeight || profileWeight
 }
+

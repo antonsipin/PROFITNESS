@@ -18,20 +18,27 @@ export class WgerService {
 
   constructor(private readonly redis: RedisService) {}
 
-  async getVideos(exerciseName: string, _offset = 0, _search = '') {
+  async getVideos(exerciseName: string, _offset = 0, _search = '', requestedExerciseId = '') {
+    const wgerExerciseId = /^wger-(\d+)$/.exec(requestedExerciseId)?.[1]
+    const acceptedAliases = (EXERCISE_NAME_ALIASES[exerciseName] ?? [exerciseName])
+      .map(normalize)
+      .filter((alias) => alias.length > 0)
+    if (!wgerExerciseId && !acceptedAliases.length) {
+      return { matched: false, videos: [], totalVideos: 0, offset: 0, nextOffset: null }
+    }
+
     let catalog: { translations: string[]; videos: ExerciseVideo[] }[]
     try {
       catalog = await this.getCatalog()
     } catch (error) {
       throw error
     }
-    const acceptedAliases = EXERCISE_NAME_ALIASES[exerciseName] ?? [exerciseName]
     const matchedExercises = catalog.filter((exercise) => {
-      const names = exercise.translations.map((name) => normalize(name))
-      return acceptedAliases.some((alias) => {
-        const normalizedAlias = normalize(alias)
-        return names.some((name) => name === normalizedAlias || name.includes(normalizedAlias))
-      }) && exercise.videos.length > 0
+      if (wgerExerciseId) {
+        return exercise.videos.some((video) => new URL(video.exerciseUrl).pathname.startsWith(`/exercise/${wgerExerciseId}/`))
+      }
+      const names = exercise.translations.map(normalize).filter((name) => name.length > 0)
+      return acceptedAliases.some((alias) => names.includes(alias)) && exercise.videos.length > 0
     })
 
     const candidates = this.uniqueVideos(matchedExercises.flatMap((exercise) => exercise.videos))

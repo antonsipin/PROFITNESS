@@ -37,6 +37,7 @@ export const EXERCISE_DB_BODY_PART_BY_GROUP: Record<string, string> = {
   'Грудь': 'chest', 'Спина': 'back', 'Ноги': 'upper legs', 'Руки': 'upper arms',
   'Пресс': 'waist', 'Плечи': 'shoulders', 'Предплечья': 'lower arms', 'Икры': 'lower legs',
   'Шея': 'neck', 'Кардио': 'cardio',
+  'Все тело': 'chest,back,upper legs,upper arms,waist,shoulders,lower arms,lower legs,neck,cardio',
 }
 export const WGER_CATEGORY_BY_GROUP: Record<string, number> = {
   'Грудь': 11,
@@ -68,13 +69,19 @@ export const WGER_VIDEO_LICENSES: Record<number, { name: string; url: string }> 
 }
 
 export const EXERCISE_NAME_ALIASES: Record<string, string[]> = {
+  'Повороты головы': [],
+  'Ягодичный мост со штангой от скамьи': ['Beckenheben'],
+  'Сгибание ног сидя в тренажёре': ['Curl femoral sentado'],
+  'Жим ногами в тренажёре': ['Beinpresse'],
+  'Джампинг-Джек': [],
+  'Приседание у стены': [],
   'Берпи': ['burpees'], 'Приседания с гантелями': ['dumbbell goblet squat', 'goblet squat'], 'Планка': ['plank'],
   'Выпады': ['dumbbell lunges standing', 'dumbbell lunges walking'], 'Жим гантелей лёжа': ['bench press kh', 'dumbbell bench press', 'benchpress dumbbells'],
   'Отжимания': ['push ups', 'push up'], 'Разводка гантелей': ['dumbbell chest fly', 'dumbbell fly', 'fly with dumbbells'],
   'Пуловер': ['cross bench dumbbell pullovers', 'dumbbell pullover'], 'Тяга гантели в наклоне': ['bent over dumbbell rows (single arm)', 'bent over dumbbell rows (two arms)'],
   'Гиперэкстензия': ['hyperextension'], 'Гиперэкстензии': ['hyperextension'], 'Подтягивания на турнике': ['pull ups', 'pull up'],
   'Брусья': ['dips', 'parallel bar dips'], 'Беговая дорожка': ['treadmill'], 'Тяга к поясу': ['seated cable row'], 'Лодочка': ['superman'],
-  'Приседания': ['squat'], 'Болгарские выпады': ['bulgarian split squat', 'bulgarian squat with dumbbells'], 'Ягодичный мост': ['glute bridge'],
+  'Приседания': ['Accroupi', 'squat'], 'Болгарские выпады': ['bulgarian split squat', 'bulgarian squat with dumbbells'], 'Ягодичный мост': ['glute bridge'],
   'Подъёмы на носки': ['standing calf raises', 'sitting calf raises'], 'Подъём на бицепс': ['biceps curls with dumbbell'],
   'Французский жим': ['lying triceps extensions'], 'Молотки': ['hammer curls'], 'Разгибание рук': ['dumbbell triceps extension'],
   'Скручивания': ['crunches'], 'Русский твист': ['russian twist'], 'Велосипед': ['bicycle crunch'], 'Армейский жим': ['overhead press'],

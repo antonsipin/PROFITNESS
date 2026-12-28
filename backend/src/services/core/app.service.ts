@@ -199,7 +199,8 @@ export class AppService {
       .filter((item) => {
         const bodyParts = Array.isArray(item.bodyParts) ? item.bodyParts : []
         const targets = Array.isArray(item.targetMuscles) ? item.targetMuscles : []
-        const matchesBodyPart = bodyParts.some((value) => String(value).trim().toLocaleLowerCase() === bodyPart)
+        const requestedBodyParts = new Set(bodyPart.split(',').map((value) => value.trim().toLocaleLowerCase()))
+        const matchesBodyPart = bodyParts.some((value) => requestedBodyParts.has(String(value).trim().toLocaleLowerCase()))
         const relevantTarget = group !== BACKEND_TEXT.text024 || targets.some((value) => /^(abs?|abdominals?|obliques?|upper abs|lower abs|core)$/i.test(String(value).trim()))
         const normalizedName = String(item.name ?? '').trim().toLocaleLowerCase()
         if (!matchesBodyPart || !relevantTarget || seenNames.has(normalizedName)) return false
@@ -235,11 +236,27 @@ export class AppService {
 
   private async applyExerciseAnimationOverrides<T extends { name?: string; image?: string; animationUrl?: string }>(exercises: T[]) {
     return Promise.all(exercises.map(async (exercise) => {
-      if (!exercise.name) return exercise
+      const normalizedExercise = {
+        ...exercise,
+        ...(exercise.image ? { image: this.toExerciseMediaPath(exercise.image) } : {}),
+        ...(exercise.animationUrl ? { animationUrl: this.toExerciseMediaPath(exercise.animationUrl) } : {}),
+      }
+      if (!exercise.name) return normalizedExercise
       const key = `exercise-animation-alternative:${createHash('sha256').update(exercise.name.toLocaleLowerCase()).digest('hex')}`
       const imageUrl = await this.redis.get<string>(key)
-      return imageUrl ? { ...exercise, image: imageUrl, animationUrl: imageUrl } : exercise
+      if (!imageUrl) return normalizedExercise
+      const mediaUrl = this.toExerciseMediaPath(imageUrl)
+      return { ...normalizedExercise, image: mediaUrl, animationUrl: mediaUrl }
     }))
+  }
+
+  private toExerciseMediaPath(value: string) {
+    try {
+      const url = new URL(value)
+      const fileName = url.pathname.split('/').pop() ?? ''
+      if (url.hostname === 'static.exercisedb.dev' && /^[a-zA-Z0-9_-]+\.gif$/i.test(fileName)) return `exercise-media/${fileName}`
+    } catch { /* Keep local and non-ExerciseDB media URLs unchanged. */ }
+    return value
   }
 
   async findExerciseAnimationFallback(exerciseName: string, failedUrl: string) {

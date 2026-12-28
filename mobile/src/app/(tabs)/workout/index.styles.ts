@@ -12,13 +12,39 @@ export const workoutStyles = StyleSheet.create({
     minHeight: 0,
     borderRadius: 18,
     overflow: 'hidden',
-    backgroundColor: '#050505',
     paddingBottom: 10,
+  },
+  panelImage: {
+    opacity: 0.55,
+  },
+  panelShade: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(0,0,0,0.42)',
   },
   header: {
     backgroundColor: colors.soft,
     paddingVertical: 12,
+    paddingHorizontal: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
     flexShrink: 0,
+  },
+  backButton: {
+    minWidth: 82,
+    minHeight: 42,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  backText: {
+    color: colors.ink,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  headerTitle: {
+    flex: 1,
+    alignItems: 'center',
+    paddingRight: 82,
   },
   heading: {
     color: colors.red,
@@ -35,17 +61,15 @@ export const workoutStyles = StyleSheet.create({
   media: {
     height: 220,
     width: '100%',
+    marginTop: 15,
     flexShrink: 0,
     backgroundColor: '#111',
   },
   details: {
     flex: 1,
     minHeight: 0,
-  },
-  detailsContent: {
     paddingHorizontal: 12,
     paddingTop: 10,
-    paddingBottom: 8,
   },
   exerciseName: {
     color: '#fff',
@@ -59,8 +83,14 @@ export const workoutStyles = StyleSheet.create({
     fontSize: 42,
     fontWeight: '900',
     textAlign: 'center',
-    paddingVertical: 7,
-    flexShrink: 0,
+    textShadowColor: 'rgba(0,0,0,0.8)',
+    textShadowOffset: { width: 0, height: 2 },
+    textShadowRadius: 4,
+  },
+  timerContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    paddingBottom: 10,
   },
   actions: {
     paddingHorizontal: 12,

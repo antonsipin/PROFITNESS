@@ -259,6 +259,7 @@ export const PREMIUM_TEXT = {
 export const WORKOUT_TEXT = {
   title: 'Тренировка',
   subtitle: 'Выполняй в своём темпе',
+  back: 'Назад',
   pause: 'ПАУЗА Ⅱ',
   resume: 'ПРОДОЛЖИТЬ ▶',
   start: 'НАЧАТЬ ▶',
@@ -311,7 +312,8 @@ export const HOME_TEXT = {
 export const EXERCISES_TEXT = {
   defaultGroup: 'Все тело',
   sectionTitle: 'ПОДБОРКА УПРАЖНЕНИЙ',
-  loading: 'Подбираем упражнения…',
+  back: 'Назад',
+  loading: 'Загружаем упражнения',
   minutes: 'мин',
   calories: 'ккал',
   errorFallback: 'Ошибка загрузки',

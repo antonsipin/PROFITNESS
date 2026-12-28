@@ -7,6 +7,7 @@ export const APP_CONFIG = {
   workoutTimerIntervalMs: 1_000,
   measurementPlaceholder: '—',
   exerciseAnimationFallbackPath: '/exercise-animation-fallback',
+  exerciseVideosPath: '/exercise-videos',
   imageAsset: require('../assets/gym-hero.png'),
 } as const
 

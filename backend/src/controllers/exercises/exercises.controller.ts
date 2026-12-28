@@ -17,8 +17,8 @@ export class ExercisesController {
     if (typeof body.exerciseName !== 'string' || body.exerciseName.trim().length < 2 || body.exerciseName.length > 160) throw new BadRequestException()
     return this.service.findExerciseAnimationFallback(body.exerciseName.trim(), typeof body.failedUrl === 'string' ? body.failedUrl : '')
   }
-  @Get(API_ROUTES.exerciseVideos) exerciseVideos(@Query('exerciseName') exerciseName = '', @Query('offset') offset?: string, @Query('search') search = '') {
-    return this.wger.getVideos(exerciseName, Number(offset ?? 0), search)
+  @Get(API_ROUTES.exerciseVideos) exerciseVideos(@Query('exerciseName') exerciseName = '', @Query('offset') offset?: string, @Query('search') search = '', @Query('exerciseId') exerciseId = '') {
+    return this.wger.getVideos(exerciseName, Number(offset ?? 0), search, exerciseId)
   }
 
   @Get(API_ROUTES.exerciseMedia)

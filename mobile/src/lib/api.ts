@@ -1,6 +1,6 @@
-import * as SecureStore from 'expo-secure-store'
 import { logError } from './error-logger'
 import { setAuthenticatedState } from './auth-state'
+import { deleteSessionItem, getSessionItem, setSessionItem } from './session-storage'
 import { APP_CONFIG } from '../constants'
 import { FRONT_ERRORS } from '../errors'
 
@@ -15,7 +15,7 @@ let accessToken: string | null = null
 let sessionRestored = false
 
 export async function restoreSession() {
-  accessToken = await SecureStore.getItemAsync(APP_CONFIG.accessTokenKey)
+  accessToken = await getSessionItem(APP_CONFIG.accessTokenKey)
   sessionRestored = true
   setAuthenticatedState(accessToken !== null)
   return accessToken !== null
@@ -25,7 +25,7 @@ export async function clearSession() {
   accessToken = null
   sessionRestored = true
   setAuthenticatedState(false)
-  await Promise.all([SecureStore.deleteItemAsync(APP_CONFIG.accessTokenKey), SecureStore.deleteItemAsync(APP_CONFIG.refreshTokenKey)])
+  await Promise.all([deleteSessionItem(APP_CONFIG.accessTokenKey), deleteSessionItem(APP_CONFIG.refreshTokenKey)])
 }
 
 export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -60,8 +60,8 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
       accessToken = null
       setAuthenticatedState(false)
       await Promise.all([
-        SecureStore.deleteItemAsync('accessToken').catch(() => undefined),
-        SecureStore.deleteItemAsync('refreshToken').catch(() => undefined),
+        deleteSessionItem(APP_CONFIG.accessTokenKey).catch(() => undefined),
+        deleteSessionItem(APP_CONFIG.refreshTokenKey).catch(() => undefined),
       ])
     }
     const error = new Error(typeof body?.message === 'string' ? body.message : FRONT_ERRORS.requestFailed)
@@ -77,7 +77,7 @@ export async function login(identifier: string, password: string) {
   })
   accessToken = result.accessToken
   setAuthenticatedState(true)
-  await Promise.all([SecureStore.setItemAsync(APP_CONFIG.accessTokenKey, result.accessToken), SecureStore.setItemAsync(APP_CONFIG.refreshTokenKey, result.refreshToken)])
+  await Promise.all([setSessionItem(APP_CONFIG.accessTokenKey, result.accessToken), setSessionItem(APP_CONFIG.refreshTokenKey, result.refreshToken)])
   return result.user
 }
 
@@ -85,7 +85,7 @@ export async function register(fullName: string, email: string, password: string
   const result = await request<{ accessToken: string; refreshToken: string; user: UserProfile }>('/auth/register', { method: 'POST', body: JSON.stringify({ fullName, email, password }) })
   accessToken = result.accessToken
   setAuthenticatedState(true)
-  await Promise.all([SecureStore.setItemAsync(APP_CONFIG.accessTokenKey, result.accessToken), SecureStore.setItemAsync(APP_CONFIG.refreshTokenKey, result.refreshToken)])
+  await Promise.all([setSessionItem(APP_CONFIG.accessTokenKey, result.accessToken), setSessionItem(APP_CONFIG.refreshTokenKey, result.refreshToken)])
   return result.user
 }
 
@@ -98,7 +98,8 @@ export async function logout() {
 }
 
 export type UserProfile = { id: string; fullName: string; email: string; level: string; avatarUrl: string | null; height: number; weight: number; age: number; role?: 'athlete' | 'trainer' | 'administrator'; searchVisible?: boolean }
-export type Exercise = { id: string; name: string; muscleGroup: string; duration: number; calories: number; image?: string; animationUrl?: string; instructions?: string[]; videoAvailable?: boolean }
+export type ExerciseVideo = { id: string; exerciseName: string; url: string; provider?: 'file' | 'youtube'; isMain: boolean; duration: number | null; width: number | null; height: number | null; author: string; licenseName: string; licenseUrl: string; exerciseUrl: string }
+export type Exercise = { id: string; name: string; muscleGroup: string; duration: number; calories: number; image?: string; animationUrl?: string; videoUrl?: string; instructions?: string[]; videoAvailable?: boolean }
 export type FeedPost = { id: string; content: string; mediaUrl: string | null; mediaType?: 'image' | 'video' | null; createdAt: string; author: { id?: string; fullName: string; avatarUrl?: string | null }; reactionCounts: Record<string, number>; myReaction?: string | null }
 
 export function isRussianExerciseName(name: string) {
