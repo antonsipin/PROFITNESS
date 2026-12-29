@@ -23,4 +23,5 @@ logs/
 /.plugins/
 /.opencode-skills/
 .figma/
+.idea/
 

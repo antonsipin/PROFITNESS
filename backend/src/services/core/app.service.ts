@@ -13,6 +13,8 @@ import { WgerService, type WgerExercise } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import { ObjectStorageService } from '../infrastructure/object-storage.service'
 import { BACKEND_ERRORS } from '../../errors'
+import { getProgressSuggestions, rankExercises, retrieveAppKnowledge, type ChatAgentMode } from '../chat/chat-rag'
+import { runChatRagGraph, type ChatHistory } from '../chat/chat-rag-graph'
 import nodemailer from 'nodemailer'
 import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_QUERY, EXERCISE_DB_REQUEST_ATTEMPTS, EXERCISE_DB_RETRY_DELAYS_MS, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, GEMINI_REQUEST_ATTEMPTS, GEMINI_RETRY_DELAYS_MS, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
@@ -584,7 +586,20 @@ export class AppService {
     return this.prisma.chatMessage.findMany({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } })
   }
 
-  async sendMessage(content: string, userId?: string, mode: 'coach' | 'planner' = 'coach') {
+  async chatSuggestions(userId?: string) {
+    const user = await this.resolveUser(userId)
+    const sinceSevenDays = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+    const sinceMonth = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const [totalWorkouts, recentWeekWorkouts, recentMonthWorkouts, weightEntries] = await Promise.all([
+      this.prisma.workout.count({ where: { userId: user.id, completedAt: { not: null } } }),
+      this.prisma.workout.count({ where: { userId: user.id, completedAt: { gte: sinceSevenDays } } }),
+      this.prisma.workout.count({ where: { userId: user.id, completedAt: { gte: sinceMonth } } }),
+      this.prisma.weightEntry.count({ where: { userId: user.id } }),
+    ])
+    return getProgressSuggestions({ totalWorkouts, recentWeekWorkouts, recentMonthWorkouts, hasWeightEntries: weightEntries > 0 })
+  }
+
+  async sendMessage(content: string, userId?: string, requestedMode: ChatAgentMode | 'coach' = 'exercise') {
     const prompt = content.trim()
     if (!prompt) throw new ConflictException(BACKEND_TEXT.text036)
     if (prompt.length > 4000) throw new ConflictException(BACKEND_TEXT.text037)
@@ -594,55 +609,68 @@ export class AppService {
       .filter((message) => message.role === 'user' || message.role === 'assistant')
       .map((message) => ({ role: message.role === 'assistant' ? 'model' : 'user', parts: [{ text: message.content }] }))
 
-    const systemPrompt = mode === 'planner' ? BACKEND_TEXT.chatPlannerPrompt : BACKEND_TEXT.chatCoachPrompt
-    const recentWorkouts = await this.prisma.workout.findMany({
-      where: { userId: user.id, completedAt: { not: null } },
-      orderBy: { completedAt: 'desc' },
-      take: 20,
-      select: { title: true, duration: true, completedAt: true },
-    })
-    const recentWeights = mode === 'planner' ? await this.prisma.weightEntry.findMany({
-      where: { userId: user.id }, orderBy: { recordedAt: 'desc' }, take: 8,
-      select: { weight: true, recordedAt: true },
-    }) : []
+    const mode: ChatAgentMode = requestedMode === 'coach' ? 'exercise' : requestedMode
+    const systemPrompt = mode === 'planner' ? BACKEND_TEXT.chatPlannerPrompt
+      : mode === 'progress' ? BACKEND_TEXT.chatProgressPrompt
+        : mode === 'guide' ? BACKEND_TEXT.chatGuidePrompt
+          : BACKEND_TEXT.chatExercisePrompt
     const profileContext = [
       `Уровень подготовки: ${user.level}.`,
       user.age > 0 ? `Возраст: ${user.age}.` : '',
       user.height > 0 ? `Рост: ${user.height} см.` : '',
       user.weight > 0 ? `Текущий вес профиля: ${user.weight} кг.` : '',
-      mode === 'planner' ? `Последние завершённые тренировки (до 20): ${JSON.stringify(recentWorkouts.map((workout) => ({ title: workout.title, durationMinutes: workout.duration, completedAt: workout.completedAt })))}` : '',
-      mode === 'planner' ? `Последние записи веса (до 8): ${JSON.stringify(recentWeights.map((entry) => ({ weightKg: entry.weight, recordedAt: entry.recordedAt })))}` : '',
+      'Цель пользователя в профиле не сохранена. Если пользователь ещё не называл цель в доступной истории, спроси, чего он хочет достичь; не придумывай цель и оборудование.',
     ].filter(Boolean).join('\n')
-    const effectiveSystemPrompt = `${systemPrompt}\n\nДанные профиля пользователя:\n${profileContext}`
-
-    let reply: string
-    try {
-      const apiKey = process.env.GEMINI_API_KEY
-      if (!apiKey) throw new Error('Gemini is not configured')
-      const model = GEMINI_MODEL
-      const response = await fetch(`${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: effectiveSystemPrompt }] },
-          contents: history,
-          generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
-        }),
-        signal: AbortSignal.timeout(30000),
-      })
-      if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`)
-      const data = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
-      reply = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim() ?? ''
-      if (!reply) throw new Error('Gemini returned an empty reply')
-      } catch (error) {
-        console.warn('[chat] Gemini failed; trying GigaChat', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+    const result = await runChatRagGraph({ mode, userId: user.id, prompt, history: history as ChatHistory, systemPrompt, profileContext }, {
+      retrieveExercises: async (query) => {
+        const retrieved = await this.prisma.exercise.findMany({ take: 250, select: { name: true, muscleGroup: true, duration: true, calories: true }, orderBy: { name: 'asc' } }).catch(() => [])
+        const exercises = rankExercises(query, retrieved.length ? retrieved : SEED_EXERCISES)
+        return `Найденные упражнения из каталога (лексический поиск по имени и группе мышц): ${JSON.stringify(exercises.map((exercise) => ({ name: exercise.name, muscleGroup: exercise.muscleGroup, durationMinutes: exercise.duration, calories: exercise.calories })))}`
+      },
+      retrievePlannerData: async (id) => {
+        const [workouts, weights] = await Promise.all([
+          this.prisma.workout.findMany({ where: { userId: id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' }, take: 20, select: { title: true, duration: true, completedAt: true } }),
+          this.prisma.weightEntry.findMany({ where: { userId: id }, orderBy: { recordedAt: 'desc' }, take: 8, select: { weight: true, recordedAt: true } }),
+        ])
+        return `Последние завершённые тренировки (до 20): ${JSON.stringify(workouts)}\nПоследние записи веса (до 8): ${JSON.stringify(weights)}`
+      },
+      retrieveProgressData: async (id) => {
+        const [total, workouts, weights] = await Promise.all([
+          this.prisma.workout.count({ where: { userId: id, completedAt: { not: null } } }),
+          this.prisma.workout.findMany({ where: { userId: id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' }, take: 20, select: { title: true, duration: true, completedAt: true } }),
+          this.prisma.weightEntry.findMany({ where: { userId: id }, orderBy: { recordedAt: 'desc' }, take: 8, select: { weight: true, recordedAt: true } }),
+        ])
+        return `Всего завершённых тренировок: ${total}. Последние тренировки (до 20): ${JSON.stringify(workouts)}\nПоследние записи веса (до 8): ${JSON.stringify(weights)}`
+      },
+      retrieveGuide: (query) => `Найденные справочные фрагменты приложения:\n${retrieveAppKnowledge(query).join('\n')}`,
+      generate: async ({ history: messages, systemPrompt: promptForMode, profileContext: profile, retrievedContext }) => {
+        const effectiveSystemPrompt = `${promptForMode}\n\nДанные профиля пользователя:\n${profile}\n\nКонтекст, найденный retrieval-узлом графа:\n${retrievedContext}`
         try {
-          reply = await this.generateWithGigaChat(effectiveSystemPrompt, history.map((message) => `${message.role === 'model' ? 'Ассистент' : 'Пользователь'}: ${message.parts[0].text}`).join('\n'), 0.7, 700)
-        } catch (fallbackError) {
-          console.error('[chat] GigaChat fallback failed', fallbackError instanceof Error ? fallbackError.message : BACKEND_ERRORS.exerciseDbUnknownError)
-          throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+          const apiKey = process.env.GEMINI_API_KEY
+          if (!apiKey) throw new Error('Gemini is not configured')
+          const response = await fetch(`${GEMINI_API_URL.replace(/\/$/, '')}/v1beta/models/${encodeURIComponent(GEMINI_MODEL)}:generateContent`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: effectiveSystemPrompt }] }, contents: messages, generationConfig: { temperature: 0.7, maxOutputTokens: 700 } }),
+            signal: AbortSignal.timeout(30000),
+          })
+          if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`)
+          const data = await response.json() as { candidates?: { content?: { parts?: { text?: string }[] } }[] }
+          const answer = data.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('').trim()
+          if (!answer) throw new Error('Gemini returned an empty reply')
+          return answer
+        } catch (error) {
+          console.warn('[chat] Gemini failed; trying GigaChat', error instanceof Error ? error.message : BACKEND_ERRORS.exerciseDbUnknownError)
+          try {
+            return await this.generateWithGigaChat(effectiveSystemPrompt, messages.map((message) => `${message.role === 'model' ? 'Ассистент' : 'Пользователь'}: ${message.parts[0].text}`).join('\n'), 0.7, 700)
+          } catch (fallbackError) {
+            console.error('[chat] GigaChat fallback failed', fallbackError instanceof Error ? fallbackError.message : BACKEND_ERRORS.exerciseDbUnknownError)
+            throw new ServiceUnavailableException(BACKEND_TEXT.text044)
+          }
         }
-    }
+      },
+    })
+    const reply = result.reply
 
     await this.prisma.chatMessage.create({ data: { userId: user.id, role: 'user', content: prompt } })
     await this.events.publish('chat.message.created', { userId: user.id })

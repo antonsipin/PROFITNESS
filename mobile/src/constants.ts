@@ -1,4 +1,4 @@
-import { HOME_DRAWER_TEXT } from './text.constants'
+import { CHAT_SCREEN_TEXT, HOME_DRAWER_TEXT } from './text.constants'
 
 export const APP_CONFIG = {
   accessTokenKey: 'accessToken',
@@ -26,8 +26,8 @@ export const DRAWER_ITEMS = [
   { title: HOME_DRAWER_TEXT.level, route: '/level', icon: 'trophy' },
   { title: HOME_DRAWER_TEXT.training, route: '/training', icon: 'dumbbell' },
   { title: HOME_DRAWER_TEXT.myTrainings, route: '/my-trainings', icon: 'trophy' },
-  { title: HOME_DRAWER_TEXT.runningRoutes, route: '/runs/index', icon: 'map' },
-  { title: HOME_DRAWER_TEXT.trainingReminders, route: '/reminders/index', icon: 'bell-ring' },
+  { title: HOME_DRAWER_TEXT.runningRoutes, route: '/runs', icon: 'map' },
+  { title: HOME_DRAWER_TEXT.trainingReminders, route: '/reminders', icon: 'bell-ring' },
   { title: HOME_DRAWER_TEXT.createTraining, route: '/create-training', icon: 'square-pen' },
   { title: HOME_DRAWER_TEXT.premium, route: '/premium', icon: 'star' },
   { title: HOME_DRAWER_TEXT.coach, route: '/chat', icon: 'message-circle' },
@@ -55,6 +55,12 @@ export const PREMIUM_PLANS = [['month', '1 месяц'], ['quarter', '3 меся
 export const GUEST_WEIGHT_CHART = [34, 56, 42, 72, 49, 62, 38, 67] as const
 export const GUEST_HISTORY_PLACEHOLDERS = [0, 1] as const
 export const TRAINING_REMINDER_WEEKDAYS = [2, 3, 4, 5, 6, 7, 1] as const
+export const CHAT_MODE_OPTIONS = [
+  { id: 'exercise', title: CHAT_SCREEN_TEXT.coachMode, description: CHAT_SCREEN_TEXT.coachDescription },
+  { id: 'planner', title: CHAT_SCREEN_TEXT.plannerMode, description: CHAT_SCREEN_TEXT.plannerDescription },
+  { id: 'progress', title: CHAT_SCREEN_TEXT.progressMode, description: CHAT_SCREEN_TEXT.progressDescription },
+  { id: 'guide', title: CHAT_SCREEN_TEXT.guideMode, description: CHAT_SCREEN_TEXT.guideDescription },
+] as const
 export const PROGRESS_PERIOD_OPTIONS = [
   { value: 'day', labelKey: 'day' },
   { value: 'week', labelKey: 'week' },

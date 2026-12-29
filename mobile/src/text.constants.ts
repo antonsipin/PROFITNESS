@@ -40,10 +40,16 @@ export const CHAT_SCREEN_TEXT = {
   send: '➤',
   sendErrorFallback: 'Не удалось отправить сообщение',
   guestWelcome: 'Спроси AI-тренера о программе, технике или восстановлении.',
-  coachMode: 'Тренер',
+  welcome: 'Привет! Какая у тебя цель тренировок — сила, выносливость, снижение веса или общее самочувствие? Также расскажи, сколько дней в неделю удобно заниматься и какое оборудование есть. Я могу подобрать упражнения, составить план, разобрать прогресс или подсказать функции приложения.',
+  coachMode: 'Упражнения',
   plannerMode: 'Планировщик',
-  coachDescription: 'Подбор упражнений и плана под твою цель',
-  plannerDescription: 'План с учётом истории тренировок и веса',
+  progressMode: 'Прогресс',
+  guideMode: 'Приложение',
+  coachDescription: 'Поиск упражнений в каталоге',
+  plannerDescription: 'План с учётом твоих тренировок',
+  progressDescription: 'Разбор тренировок и динамики веса',
+  guideDescription: 'Функции и разделы PRO FITNESS',
+  suggestionsTitle: 'ПОДСКАЗКИ ДЛЯ ТЕБЯ',
 } as const
 
 export const PROFILE_TAB_TEXT = {
