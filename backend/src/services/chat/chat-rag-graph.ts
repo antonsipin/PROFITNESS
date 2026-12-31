@@ -16,7 +16,7 @@ type RagGraphHandlers = {
   retrieveExercises: (prompt: string) => Promise<string>
   retrievePlannerData: (userId: string) => Promise<string>
   retrieveProgressData: (userId: string) => Promise<string>
-  retrieveGuide: (prompt: string) => string
+  retrieveGuide: (prompt: string) => Promise<string> | string
   generate: (input: RagGraphInput & { retrievedContext: string }) => Promise<string>
 }
 
@@ -37,7 +37,7 @@ export async function runChatRagGraph(input: RagGraphInput, handlers: RagGraphHa
     .addNode('retrieveExercises', async (state) => ({ retrievedContext: await handlers.retrieveExercises(state.prompt) }))
     .addNode('retrievePlannerData', async (state) => ({ retrievedContext: await handlers.retrievePlannerData(state.userId) }))
     .addNode('retrieveProgressData', async (state) => ({ retrievedContext: await handlers.retrieveProgressData(state.userId) }))
-    .addNode('retrieveGuide', async (state) => ({ retrievedContext: handlers.retrieveGuide(state.prompt) }))
+    .addNode('retrieveGuide', async (state) => ({ retrievedContext: await handlers.retrieveGuide(state.prompt) }))
     .addNode('generate', async (state) => ({
       reply: await handlers.generate({
         mode: state.mode,

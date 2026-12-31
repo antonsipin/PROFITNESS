@@ -13,8 +13,9 @@ import { WgerService, type WgerExercise } from '../exercises/wger.service'
 import { FeedGateway } from '../../gateways/feed.gateway'
 import { ObjectStorageService } from '../infrastructure/object-storage.service'
 import { BACKEND_ERRORS } from '../../errors'
-import { getProgressSuggestions, rankExercises, retrieveAppKnowledge, type ChatAgentMode } from '../chat/chat-rag'
+import { getProgressSuggestions, type ChatAgentMode } from '../chat/chat-rag'
 import { runChatRagGraph, type ChatHistory } from '../chat/chat-rag-graph'
+import { ProfFitnessMcpService } from '../chat/profitness-mcp.service'
 import nodemailer from 'nodemailer'
 import { AUTH_TOKEN_TTL, AVATAR_MEDIA_TYPES, CLOUDRU_API_KEY, CLOUDRU_API_URL, CLOUDRU_GIGACHAT_MODEL, DEFAULT_CLIENT_APP_URL, DEMO_USER_ID, EXERCISE_DB_API_URL, EXERCISE_DB_BODY_PART_BY_GROUP, EXERCISE_DB_CACHE_PREFIX, EXERCISE_DB_CACHE_SUFFIX, EXERCISE_DB_LOG_MESSAGES, EXERCISE_DB_QUERY, EXERCISE_DB_REQUEST_ATTEMPTS, EXERCISE_DB_RETRY_DELAYS_MS, EXERCISE_DB_TRANSLATION_REQUEST, EXERCISE_DB_TRANSLATION_SYSTEM_PROMPT, FEED_MEDIA_TYPES, GEMINI_API_URL, GEMINI_MODEL, GEMINI_REQUEST_ATTEMPTS, GEMINI_RETRY_DELAYS_MS, PASSWORD_HASH_ROUNDS, PASSWORD_RESET_TOKEN_TTL_MS, SEED_EXERCISES } from '../../constants'
 
@@ -59,7 +60,7 @@ function parseJsonObject(text: string): Record<string, unknown> {
 
 @Injectable()
 export class AppService {
-  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService, private readonly events: EventsService, private readonly jwt: JwtService, private readonly wger: WgerService, private readonly feedGateway: FeedGateway, private readonly storage: ObjectStorageService) {}
+  constructor(private readonly prisma: PrismaService, private readonly redis: RedisService, private readonly events: EventsService, private readonly jwt: JwtService, private readonly wger: WgerService, private readonly feedGateway: FeedGateway, private readonly storage: ObjectStorageService, private readonly profitnessMcp: ProfFitnessMcpService) {}
 
   health() { return { status: 'ok', services: { api: 'ok' } } }
 
@@ -623,26 +624,12 @@ export class AppService {
     ].filter(Boolean).join('\n')
     const result = await runChatRagGraph({ mode, userId: user.id, prompt, history: history as ChatHistory, systemPrompt, profileContext }, {
       retrieveExercises: async (query) => {
-        const retrieved = await this.prisma.exercise.findMany({ take: 250, select: { name: true, muscleGroup: true, duration: true, calories: true }, orderBy: { name: 'asc' } }).catch(() => [])
-        const exercises = rankExercises(query, retrieved.length ? retrieved : SEED_EXERCISES)
-        return `Найденные упражнения из каталога (лексический поиск по имени и группе мышц): ${JSON.stringify(exercises.map((exercise) => ({ name: exercise.name, muscleGroup: exercise.muscleGroup, durationMinutes: exercise.duration, calories: exercise.calories })))}`
+        const context = await this.profitnessMcp.callTool('search_exercises', { query })
+        return `Найденные упражнения через MCP search_exercises (лексический поиск по имени и группе мышц): ${context}`
       },
-      retrievePlannerData: async (id) => {
-        const [workouts, weights] = await Promise.all([
-          this.prisma.workout.findMany({ where: { userId: id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' }, take: 20, select: { title: true, duration: true, completedAt: true } }),
-          this.prisma.weightEntry.findMany({ where: { userId: id }, orderBy: { recordedAt: 'desc' }, take: 8, select: { weight: true, recordedAt: true } }),
-        ])
-        return `Последние завершённые тренировки (до 20): ${JSON.stringify(workouts)}\nПоследние записи веса (до 8): ${JSON.stringify(weights)}`
-      },
-      retrieveProgressData: async (id) => {
-        const [total, workouts, weights] = await Promise.all([
-          this.prisma.workout.count({ where: { userId: id, completedAt: { not: null } } }),
-          this.prisma.workout.findMany({ where: { userId: id, completedAt: { not: null } }, orderBy: { completedAt: 'desc' }, take: 20, select: { title: true, duration: true, completedAt: true } }),
-          this.prisma.weightEntry.findMany({ where: { userId: id }, orderBy: { recordedAt: 'desc' }, take: 8, select: { weight: true, recordedAt: true } }),
-        ])
-        return `Всего завершённых тренировок: ${total}. Последние тренировки (до 20): ${JSON.stringify(workouts)}\nПоследние записи веса (до 8): ${JSON.stringify(weights)}`
-      },
-      retrieveGuide: (query) => `Найденные справочные фрагменты приложения:\n${retrieveAppKnowledge(query).join('\n')}`,
+      retrievePlannerData: async (id) => `Контекст через MCP get_planner_context: ${await this.profitnessMcp.callTool('get_planner_context', { userId: id })}`,
+      retrieveProgressData: async (id) => `Контекст через MCP get_progress_context: ${await this.profitnessMcp.callTool('get_progress_context', { userId: id })}`,
+      retrieveGuide: async (query) => `Найденные фрагменты через MCP search_app_help:\n${await this.profitnessMcp.callTool('search_app_help', { query })}`,
       generate: async ({ history: messages, systemPrompt: promptForMode, profileContext: profile, retrievedContext }) => {
         const effectiveSystemPrompt = `${promptForMode}\n\nДанные профиля пользователя:\n${profile}\n\nКонтекст, найденный retrieval-узлом графа:\n${retrievedContext}`
         try {
