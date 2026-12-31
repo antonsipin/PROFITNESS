@@ -37,10 +37,6 @@ services:
       RABBITMQ_URL: ${RABBITMQ_URL}
       PORT: 3000
       CLIENT_ORIGIN: ${CLIENT_ORIGIN}
-      JWT_SECRET: replace-this-secret-before-deployment
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      VK_CLIENT_ID: ${VK_CLIENT_ID:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       SMTP_HOST: ${SMTP_HOST:-}
